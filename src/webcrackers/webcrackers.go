@@ -580,7 +580,7 @@ func safeNmap(host, port, output string, args ...string) *ScanResult {
     if err != nil {
         return &ScanResult{
             Status: "failed",
-            Error:  fmt.Sprintf("Failed to resolve host: %v", err),
+            Error:  fmt.Sprintf("Failed to resolve host: %v\n", err),
         }
     }
 
@@ -1463,12 +1463,12 @@ func ScanCRT(RHost, ReconDir string) error {
     cmd := exec.Command("curl", "-s", crtURL)
     response, err := cmd.Output()
     if err != nil {
-        return fmt.Errorf("failed to execute curl command: %v", err)
+        return fmt.Errorf("Failed to execute curl command: %v\n", err)
     }
 
     var data []map[string]interface{}
     if err := json.Unmarshal(response, &data); err != nil {
-        return fmt.Errorf("failed to parse JSON response: %v", err)
+        return fmt.Errorf("Failed to parse JSON response: %v\n", err)
     }
 
     uniqueSubdomains := make(map[string]struct{})

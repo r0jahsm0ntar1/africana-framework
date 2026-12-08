@@ -17,7 +17,7 @@ func Version() {
      %sFramework%s: %s
        %sConsole%s: %s
 
-`, bcolors.BrightGreen, bcolors.Endc, subprocess.Dversion, bcolors.BrightGreen, bcolors.Endc, subprocess.Dversion)
+`, bcolors.BrightGreen, bcolors.Endc, subprocess.Deversion, bcolors.BrightGreen, bcolors.Endc, subprocess.Deversion)
 }
 
 func GraphicsLarge() {
@@ -202,21 +202,20 @@ func GraphicsTinny() {
 }
 
 func GraphicsTorNet() {
-    fmt.Printf(`%s _____     _ _ _           _ ___
+    fmt.Printf(`%s
+ _____     _ _ _           _ ___
 |  |  |___| |_| |_ ___ ___|_|  _|_ _
 |    -| .'| | |  _| . |  _| |  _| | |
 |__|__|__,|_|_|_| |___|_| |_|_| |_  |
                                 |___|%s
-=[ Transparent proxy through Tor.
-=[ @r0jahsm0ntar1
-`, bcolors.Colors(), bcolors.Endc); fmt.Printf("%s", "\n")
+`, bcolors.Colors(), bcolors.Endc)
 }
 
 func GraphicsIntro() {
     fmt.Printf(`
        =[ Africana Framework                              ]
 + -- --=[ Made simple but lethal                          ]
-+ -- --=[ Created by Dr. Rojahs Montari                   ]
++ -- --=[ Created by Servant of Christ, Rojahs Montari    ]
 + -- --=[ Follow on GitHub, HTB, X, YT: @r0jahsm0ntar1    ]
 `)
     Version()

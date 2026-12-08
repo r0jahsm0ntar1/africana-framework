@@ -139,7 +139,7 @@ build:
 		EXT=$$( [ "$$GOOS" = "windows" ] && echo ".exe" || echo "" ); \
 		OUT=$(BUILD_DIR)/$(APP_NAME)-$$GOOS-$$GOARCH$$EXT; \
 		echo "${BrightBlue}${Bold}[+] ${Endc}Building ${BrightCyan}$$GOOS/$$GOARCH${Endc} -> ${BrightWhite}$$OUT${Endc}"; \
-		echo "${Magenta}${Dim}   Compiling...${Endc}"; \
+		echo "${Magenta}${Dim}   Compiling ...${Endc}"; \
 		GOOS=$$GOOS GOARCH=$$GOARCH go build -o $$OUT .; \
 		EXIT_CODE=$$?; \
 		if [ $$EXIT_CODE -eq 0 ]; then \
@@ -201,7 +201,7 @@ distro:
 		EXT=$$( [ "$$GOOS" = "windows" ] && echo ".exe" || echo "" ); \
 		OUT=$(BUILD_DIR)/$(APP_NAME)-$$GOOS-$$GOARCH$$EXT; \
 		echo "${BrightBlue}${Bold}[+] ${Endc}Building ${BrightCyan}$$GOOS/$$GOARCH${Endc} -> ${BrightWhite}$$OUT${Endc}"; \
-		echo "${Magenta}${Dim}   Compiling...${Endc}"; \
+		echo "${Magenta}${Dim}   Compiling ...${Endc}"; \
 		GOOS=$$GOOS GOARCH=$$GOARCH go build -o $$OUT .; \
 		EXIT_CODE=$$?; \
 		if [ $$EXIT_CODE -eq 0 ]; then \

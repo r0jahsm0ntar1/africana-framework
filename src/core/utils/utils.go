@@ -49,7 +49,6 @@ var (
 
     FakeDns = "*"
     NeMode  = "all"
-    IFace   = "eth0"
     Spoofer = "ettercap"
 
     WlanIFace = "wlan0"
@@ -73,6 +72,7 @@ var (
     CHAR1        = "└──"
     SPACE_PREFIX = "   "
 
+    IFace      = InterFace()
     LHost, _   = GetDefaultIP()
     Distro, _  = GetLinuxDistroID()
     GateWay, _ = GetDefaultGatewayIP()
@@ -840,34 +840,52 @@ func GetDefaultIP() (string, error) {
     return "", fmt.Errorf("no active network interface found")
 }
 
-func IFaces() ([]InterfaceInfo, error) {
-    interfaces, err := net.Interfaces()
-    if err != nil {
-        return nil, fmt.Errorf("error getting interfaces: %w", err)
+
+func InterFace() string {
+    methods := []string{
+        "ip route show default | awk '{print $5}'",
+        "route -n | grep '^0.0.0.0' | awk '{print $8}'",
+        "netstat -rn | grep '^0.0.0.0' | awk '{print $8}'",
+        "ip -o link show | grep -v 'lo' | grep 'state UP' | awk -F': ' '{print $2}' | head -1",
     }
 
-    var result []InterfaceInfo
-
-    for _, iface := range interfaces {
-        info := InterfaceInfo{
-            Name:         iface.Name,
-            HardwareAddr: iface.HardwareAddr.String(),
-            Flags:        iface.Flags,
+    for _, method := range methods {
+        cmd := exec.Command("bash", "-c", method)
+        output, err := cmd.Output()
+        if err == nil {
+            iface := strings.TrimSpace(string(output))
+            if iface != "" && iface != "lo" {
+                if err := exec.Command("ip", "link", "show", iface).Run(); err == nil {
+                    return iface
+                }
+            }
         }
-
-        addrs, err := iface.Addrs()
-        if err != nil {
-            continue
-        }
-
-        for _, addr := range addrs {
-            info.Addresses = append(info.Addresses, addr.String())
-        }
-
-        result = append(result, info)
     }
 
-    return result, nil
+    files, err := os.ReadDir("/sys/class/net")
+    if err == nil {
+        for _, file := range files {
+            iface := file.Name()
+            if iface != "lo" {
+                cmd := exec.Command("ip", "addr", "show", iface)
+                output, _ := cmd.Output()
+                if strings.Contains(string(output), "inet ") {
+                    return iface
+                }
+            }
+        }
+    }
+
+    commonInterfaces := []string{"ens33", "ens3", "eth0", "wlan0", "enp0s3", "enp0s8"}
+    for _, iface := range commonInterfaces {
+        if err := exec.Command("ip", "link", "show", iface).Run(); err == nil {
+            fmt.Printf("%s[!] Using fallback interface: %s%s\n", bcolors.BrightYellow, iface, bcolors.Endc)
+            return iface
+        }
+    }
+
+    fmt.Printf("%s[!] No active interface found, defaulting to eth0%s\n", bcolors.BrightYellow, bcolors.Endc)
+    return "eth0"
 }
 
 func SystemShell(Command string, args ...interface{}) {
@@ -901,6 +919,7 @@ func GetDefaultGatewayIP() (string, error) {
             }
         }
         return "", fmt.Errorf("default gateway not found")
+
     } else {
         cmd = exec.Command("sh", "-c", "ip route show default | awk '{print $3}'")
         output, err := cmd.Output()
@@ -938,7 +957,7 @@ func AskForProxy(proxyStr string) (*url.URL, error) {
 
     proxyURL, err := url.Parse(proxyStr)
     if err != nil {
-        return nil, fmt.Errorf("failed to parse proxy URL: %w", err)
+        return nil, fmt.Errorf("Failed to parse proxy URL: %w", err)
     }
     if proxyURL.Scheme == "" || proxyURL.Host == "" {
         return nil, fmt.Errorf("%s%s[!] %sInvalid proxy format (eg. http://localhost:8080, socks5://127.0.0.1:9050)", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
@@ -962,7 +981,7 @@ func SetProxy(proxyStr string) error {
     }
     for key, value := range envVars {
         if err := os.Setenv(key, value); err != nil {
-            return fmt.Errorf("failed to set %s: %w", key, err)
+            return fmt.Errorf("Failed to set %s: %w", key, err)
         }
     }
 
@@ -1357,9 +1376,15 @@ func IsNethunter() bool {
 
 func AppendToShellProfile(profilePath, content string) error {
     if _, err := os.Stat(profilePath); os.IsNotExist(err) {
-        if err := os.WriteFile(profilePath, []byte(content), 0644); err != nil {
-            return err
-        }
+        return os.WriteFile(profilePath, []byte(content), 0644)
+    }
+
+    existing, err := os.ReadFile(profilePath)
+    if err != nil {
+        return err
+    }
+
+    if strings.Contains(string(existing), content) {
         return nil
     }
 
@@ -1371,6 +1396,34 @@ func AppendToShellProfile(profilePath, content string) error {
 
     _, err = f.WriteString(content)
     return err
+}
+
+func CopyDir(src, dst string) error {
+    return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
+        if err != nil {
+            return err
+        }
+        rel, err := filepath.Rel(src, path)
+        if err != nil {
+            return err
+        }
+        target := filepath.Join(dst, rel)
+        if info.IsDir() {
+            return os.MkdirAll(target, info.Mode())
+        }
+        in, err := os.Open(path)
+        if err != nil {
+            return err
+        }
+        defer in.Close()
+        out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, info.Mode())
+        if err != nil {
+            return err
+        }
+        defer out.Close()
+        _, err = io.Copy(out, in)
+        return err
+    })
 }
 
 func ListJunks() {

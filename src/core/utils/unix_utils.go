@@ -1752,7 +1752,7 @@ func makeRaw(fd uintptr) (*terminalState, error) {
             uintptr(unsafe.Pointer(&termios)),
             0, 0, 0,
         ); err != 0 {
-            return nil, fmt.Errorf("failed to set terminal to raw mode")
+            return nil, fmt.Errorf("Failed to set terminal to raw mode")
         }
     }
 

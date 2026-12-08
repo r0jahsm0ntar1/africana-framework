@@ -32,15 +32,6 @@ var GeoAPIs = []string{
     "https://freegeoip.app/json/%s",
 }
 
-var IpServices = []string{
-    "https://ident.me",
-    "https://ipinfo.io/ip",
-    "https://api.ipify.org",
-    "https://icanhazip.com",
-    "https://ifconfig.me/ip",
-    "https://checkip.amazonaws.com",
-}
-
 type ConfigBackup struct {
     OriginalPath string
     BackupPath   string
@@ -61,20 +52,20 @@ type IPGeoInfo struct {
 }
 
 type DNSLeakTestResult struct {
-    Timestamp    string     `json:"timestamp"`
-    Status       string     `json:"status"`
-    TestType     string     `json:"test_type"`
+    Timestamp    string      `json:"timestamp"`
+    Status       string      `json:"status"`
+    TestType     string      `json:"test_type"`
     DNSServers   []DNSServer `json:"dns_servers"`
-    LeakDetected bool       `json:"leak_detected"`
-    TorCheck     TorResult  `json:"tor_check"`
+    LeakDetected bool        `json:"leak_detected"`
+    TorCheck     TorResult   `json:"tor_check"`
 }
 
 type DNSServer struct {
-    IP       string `json:"ip"`
-    ISP      string `json:"isp,omitempty"`
-    Country  string `json:"country,omitempty"`
-    ASN      string `json:"asn,omitempty"`
-    ViaTor   bool   `json:"via_tor"`
+    IP      string `json:"ip"`
+    ISP     string `json:"isp,omitempty"`
+    Country string `json:"country,omitempty"`
+    ASN     string `json:"asn,omitempty"`
+    ViaTor  bool   `json:"via_tor"`
 }
 
 type TorResult struct {
@@ -88,302 +79,9 @@ type stringMatcher struct {
     action func()
 }
 
-const (
-    NOTIFY_INFO    = "INFO"
-    NOTIFY_WARNING = "WARN"
-    NOTIFY_ERROR   = "ERR"
-    NOTIFY_SUCCESS = "OK"
-    NOTIFY_DEBUG   = "DBG"
-    NOTIFY_TOR     = "TOR"
-    NOTIFY_DNS     = "DNS"
-    NOTIFY_FW      = "FW"
-    NOTIFY_PROXY   = "PROXY"
-    NOTIFY_SQL     = "SQL"
-    NOTIFY_NET     = "NET"
-    NOTIFY_CONFIG  = "CFG"
-)
-
-func Notify(module, message string, args ...interface{}) {
-    timestamp := time.Now().Format("15:04:05")
-    
-    moduleColors := map[string]string{
-        NOTIFY_INFO:    bcolors.BrightBlue,
-        NOTIFY_WARNING: bcolors.BrightYellow,
-        NOTIFY_ERROR:   bcolors.BrightRed,
-        NOTIFY_SUCCESS: bcolors.BrightGreen,
-        NOTIFY_DEBUG:   bcolors.BrightCyan,
-        NOTIFY_TOR:     bcolors.BrightMagenta,
-        NOTIFY_DNS:     bcolors.BrightCyan,
-        NOTIFY_FW:      bcolors.BrightRed,
-        NOTIFY_PROXY:   bcolors.BrightBlue,
-        NOTIFY_SQL:     bcolors.BrightYellow,
-        NOTIFY_NET:     bcolors.BrightGreen,
-        NOTIFY_CONFIG:  bcolors.BrightWhite,
-    }
-    
-    color := moduleColors[module]
-    if color == "" {
-        color = bcolors.White
-    }
-
-    fmt.Printf("\n%s[%s%s%s] %s[%s%s%s] %s%s%s", bcolors.DarkGray, bcolors.White, timestamp, bcolors.DarkGray, bcolors.DarkGray, color, module, bcolors.DarkGray, bcolors.White, message, bcolors.Endc)
-}
-
-func NotifyShort(module, message string, args ...interface{}) {
-    moduleColors := map[string]string{
-        NOTIFY_INFO:    bcolors.BrightBlue,
-        NOTIFY_WARNING: bcolors.BrightYellow,
-        NOTIFY_ERROR:   bcolors.BrightRed,
-        NOTIFY_SUCCESS: bcolors.BrightGreen,
-        NOTIFY_DEBUG:   bcolors.BrightCyan,
-        NOTIFY_TOR:     bcolors.BrightMagenta,
-        NOTIFY_DNS:     bcolors.BrightCyan,
-        NOTIFY_FW:      bcolors.BrightRed,
-        NOTIFY_PROXY:   bcolors.BrightBlue,
-        NOTIFY_SQL:     bcolors.BrightYellow,
-        NOTIFY_NET:     bcolors.BrightGreen,
-        NOTIFY_CONFIG:  bcolors.BrightWhite,
-    }
-    
-    color := moduleColors[module]
-    if color == "" {
-        color = bcolors.White
-    }
-
-    fmt.Printf("\n%s[%s%s%s] %s%s%s", bcolors.DarkGray, color, module, bcolors.DarkGray, bcolors.White, message, bcolors.Endc)
-}
-
-func NotifyStatus(module, message string, success bool) {
-    moduleColors := map[string]string{
-        NOTIFY_INFO:    bcolors.BrightBlue,
-        NOTIFY_WARNING: bcolors.BrightYellow,
-        NOTIFY_ERROR:   bcolors.BrightRed,
-        NOTIFY_SUCCESS: bcolors.BrightGreen,
-        NOTIFY_DEBUG:   bcolors.BrightCyan,
-        NOTIFY_TOR:     bcolors.BrightMagenta,
-        NOTIFY_DNS:     bcolors.BrightCyan,
-        NOTIFY_FW:      bcolors.BrightRed,
-        NOTIFY_PROXY:   bcolors.BrightBlue,
-        NOTIFY_SQL:     bcolors.BrightYellow,
-        NOTIFY_NET:     bcolors.BrightGreen,
-        NOTIFY_CONFIG:  bcolors.BrightWhite,
-    }
-    
-    color := moduleColors[module]
-    if color == "" {
-        color = bcolors.White
-    }
-    
-    icon := "✓"
-    iconColor := bcolors.Green
-    if !success {
-        icon = "✗"
-        iconColor = bcolors.Red
-    }
-    
-    fmt.Printf("\n%s[%s%s%s] %s[%s%s%s] %s%s%s", bcolors.DarkGray, color, module, bcolors.DarkGray, bcolors.DarkGray, iconColor, icon, bcolors.DarkGray, bcolors.White, message, bcolors.Endc)
-}
-
-func NotifyProgress(module, message string, current, total int) {
-    moduleColors := map[string]string{
-        NOTIFY_INFO:    bcolors.BrightBlue,
-        NOTIFY_WARNING: bcolors.BrightYellow,
-        NOTIFY_ERROR:   bcolors.BrightRed,
-        NOTIFY_SUCCESS: bcolors.BrightGreen,
-        NOTIFY_DEBUG:   bcolors.BrightCyan,
-        NOTIFY_TOR:     bcolors.BrightMagenta,
-        NOTIFY_DNS:     bcolors.BrightCyan,
-        NOTIFY_FW:      bcolors.BrightRed,
-        NOTIFY_PROXY:   bcolors.BrightBlue,
-        NOTIFY_SQL:     bcolors.BrightYellow,
-        NOTIFY_NET:     bcolors.BrightGreen,
-        NOTIFY_CONFIG:  bcolors.BrightWhite,
-    }
-    
-    color := moduleColors[module]
-    if color == "" {
-        color = bcolors.White
-    }
-    
-    percent := (current * 100) / total
-    bar := strings.Repeat("█", percent/5)
-    bar += strings.Repeat("░", 20-percent/5)
-    
-    fmt.Printf("\r%s[%s%s%s] %s%s %s[%s%s%s] %s%d%%%s", 
-        bcolors.DarkGray, color, module, bcolors.DarkGray,
-        bcolors.White, message,
-        bcolors.DarkGray, bcolors.Green, bar, bcolors.DarkGray,
-        bcolors.White, percent, bcolors.Endc)
-}
-
-func NotifyBoxed(module, message string, args ...interface{}) {
-    moduleColors := map[string]string{
-        NOTIFY_INFO:    bcolors.BrightBlue,
-        NOTIFY_WARNING: bcolors.BrightYellow,
-        NOTIFY_ERROR:   bcolors.BrightRed,
-        NOTIFY_SUCCESS: bcolors.BrightGreen,
-        NOTIFY_DEBUG:   bcolors.BrightCyan,
-        NOTIFY_TOR:     bcolors.BrightMagenta,
-        NOTIFY_DNS:     bcolors.BrightCyan,
-        NOTIFY_FW:      bcolors.BrightRed,
-        NOTIFY_PROXY:   bcolors.BrightBlue,
-        NOTIFY_SQL:     bcolors.BrightYellow,
-        NOTIFY_NET:     bcolors.BrightGreen,
-        NOTIFY_CONFIG:  bcolors.BrightWhite,
-    }
-    
-    color := moduleColors[module]
-    if color == "" {
-        color = bcolors.White
-    }
-
-    msgLen := len(message) + 6 + len(module) + 2
-    if msgLen < 50 {
-        msgLen = 50
-    }
-    border := strings.Repeat("─", msgLen)
-    
-    fmt.Printf("\n%s┌%s┐%s\n", bcolors.DarkGray, border, bcolors.Endc)
-    fmt.Printf("%s│ %s[%s%s%s] %s%-*s %s│%s\n", bcolors.DarkGray, bcolors.DarkGray, color, module, bcolors.DarkGray, bcolors.White, msgLen-6-len(module), message, bcolors.DarkGray, bcolors.Endc)
-    fmt.Printf("%s└%s┘%s\n", bcolors.DarkGray, border, bcolors.Endc)
-}
-
-func getActiveInterface() string {
-    methods := []string{
-        "ip route show default | awk '{print $5}'",
-        "route -n | grep '^0.0.0.0' | awk '{print $8}'",
-        "netstat -rn | grep '^0.0.0.0' | awk '{print $8}'",
-        "ip -o link show | grep -v 'lo' | grep 'state UP' | awk -F': ' '{print $2}' | head -1",
-    }
-
-    for _, method := range methods {
-        cmd := exec.Command("bash", "-c", method)
-        output, err := cmd.Output()
-        if err == nil {
-            iface := strings.TrimSpace(string(output))
-            if iface != "" && iface != "lo" {
-                if err := exec.Command("ip", "link", "show", iface).Run(); err == nil {
-                    return iface
-                }
-            }
-        }
-    }
-
-    files, err := os.ReadDir("/sys/class/net")
-    if err == nil {
-        for _, file := range files {
-            iface := file.Name()
-            if iface != "lo" {
-                cmd := exec.Command("ip", "addr", "show", iface)
-                output, _ := cmd.Output()
-                if strings.Contains(string(output), "inet ") {
-                    return iface
-                }
-            }
-        }
-    }
-
-    commonInterfaces := []string{"ens33", "ens3", "eth0", "wlan0", "enp0s3", "enp0s8"}
-    for _, iface := range commonInterfaces {
-        if err := exec.Command("ip", "link", "show", iface).Run(); err == nil {
-            Notify(NOTIFY_WARNING, fmt.Sprintf("Using fallback interface: %s", iface))
-            return iface
-        }
-    }
-
-    Notify(NOTIFY_WARNING, "No active interface found, defaulting to eth0")
-    return "eth0"
-}
-
-func getTorUserID() string {
-    torUsers := []string{"debian-tor", "tor", "_tor"}
-    
-    for _, user := range torUsers {
-        cmd := exec.Command("id", "-u", user)
-        output, err := cmd.Output()
-        if err == nil {
-            uid := strings.TrimSpace(string(output))
-            if uid != "" {
-                return uid
-            }
-        }
-    }
-
-    Notify(NOTIFY_WARNING, "Tor user not found! Defaulting to debian-tor")
-    return "debian-tor"
-}
-
-func getDNSUserID() string {
-    dnsUsers := []string{"dnsmasq", "nobody", "systemd-resolve"}
-    
-    for _, user := range dnsUsers {
-        cmd := exec.Command("id", "-u", user)
-        output, err := cmd.Output()
-        if err == nil {
-            uid := strings.TrimSpace(string(output))
-            if uid != "" {
-                return uid
-            }
-        }
-    }
-
-    Notify(NOTIFY_WARNING, "DNS user not found, using nobody (UID 65534)")
-    return "65534"
-}
-
-func isTorRunning() bool {
-    cmd := exec.Command("systemctl", "is-active", "tor@default.service")
-    output, err := cmd.Output()
-    if err != nil {
-        cmd = exec.Command("systemctl", "is-active", "tor.service")
-        output, err = cmd.Output()
-        if err != nil {
-            return false
-        }
-    }
-    return strings.TrimSpace(string(output)) == "active"
-}
-
-func waitForService(service string, maxAttempts int) error {
-    for i := 0; i < maxAttempts; i++ {
-        cmd := exec.Command("systemctl", "is-active", service)
-        output, err := cmd.Output()
-        if err == nil && strings.TrimSpace(string(output)) == "active" {
-            return nil
-        }
-        time.Sleep(2 * time.Second)
-    }
-    return fmt.Errorf("service %s not ready after %d attempts", service, maxAttempts)
-}
-
-func getSquidConfigPath() string {
-    possiblePaths := []string{
-        "/etc/squid/squid.conf",
-        "/etc/squid3/squid.conf",
-        "/usr/local/etc/squid/squid.conf",
-        "/usr/local/squid/etc/squid.conf",
-        "/opt/squid/etc/squid.conf",
-    }
-
-    for _, path := range possiblePaths {
-        if _, err := os.Stat(path); err == nil {
-            return path
-        }
-    }
-
-    defaultPath := "/etc/squid/squid.conf"
-    if err := os.MkdirAll("/etc/squid", 0755); err != nil {
-        Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to create squid directory: %v", err))
-        return defaultPath
-    }
-    return defaultPath
-}
-
-func checkRootPrivileges() error {
-    if os.Geteuid() != 0 {
-        return fmt.Errorf("this function requires root privileges. Please run with sudo or as root")
-    }
-    return nil
+func configAlreadyConfigured(backupPath string) bool {
+    _, err := os.Stat(backupPath)
+    return err == nil
 }
 
 func Torsocks() {
@@ -451,37 +149,37 @@ func executeCommand(cmd string) bool {
         {[]string{"h", "?", "00", "help"}, menus.HelpInfoMenuZero},
         {[]string{"f", "use f", "features", "use features"}, menus.HelpInfoFeatures},
 
-        {[]string{"info"}, func() {menus.HelpInfoTorsocks(Function)}},
+        {[]string{"info"}, func() { menus.HelpInfoTorsocks(Function) }},
         {[]string{"m", "menu"}, menus.MenuTwo},
-        {[]string{"option", "options", "show option", "show options"}, func() {menus.TorsocksOptions(Function)}},
-        {[]string{"func", "funcs", "functions", "show func", "list funcs", "show funcs", "show function", "list function", "list functions", "show functions", "module", "modules", "list module", "show module", "list modules", "show modules", "show all", "list all"}, func() {menus.ListTorsocksFunctions(Function)}},
+        {[]string{"option", "options", "show option", "show options"}, func() { menus.TorsocksOptions(Function) }},
+        {[]string{"func", "funcs", "functions", "show func", "list funcs", "show funcs", "show function", "list function", "list functions", "show functions", "module", "modules", "list module", "show module", "list modules", "show modules", "show all", "list all"}, func() { menus.ListTorsocksFunctions(Function) }},
 
         {[]string{"1", "run 1", "use 1", "exec 1", "start 1", "launch 1", "exploit 1", "execute 1", "run setups", "use setups", "exec setups", "start setups", "launch setups", "exploit setups", "execute setups"}, func() { AnonimityFunctions("setups") }},
-        {[]string{"? 1", "info 1", "help 1", "setups", "info setups", "help setups"}, func() {menus.HelpInfoTorsocksSetups(Function)}},
+        {[]string{"? 1", "info 1", "help 1", "setups", "info setups", "help setups"}, func() { menus.HelpInfoTorsocksSetups(Function) }},
 
         {[]string{"2", "run 2", "use 2", "exec 2", "start 2", "launch 2", "exploit 2", "execute 2", "run vanish", "use vanish", "exec vanish", "start vanish", "launch vanish", "exploit vanish", "execute vanish"}, func() { AnonimityFunctions("vanish") }},
-        {[]string{"? 2", "info 2", "help 2", "vanish", "info vanish", "help vanish"}, func() {menus.HelpInfoTorsocksVanish(Function)}},
+        {[]string{"? 2", "info 2", "help 2", "vanish", "info vanish", "help vanish"}, func() { menus.HelpInfoTorsocksVanish(Function) }},
 
         {[]string{"3", "run 3", "use 3", "exec 3", "start 3", "launch 3", "exploit 3", "execute 3", "run status", "use status", "exec status", "start status", "launch status", "exploit status", "execute status"}, func() { AnonimityFunctions("status") }},
-        {[]string{"? 3", "info 3", "help 3", "status", "info status", "help status"}, func() {menus.HelpInfoTorsocksStatus(Function)}},
+        {[]string{"? 3", "info 3", "help 3", "status", "info status", "help status"}, func() { menus.HelpInfoTorsocksStatus(Function) }},
 
         {[]string{"4", "run 4", "use 4", "exec 4", "start 4", "launch 4", "exploit 4", "execute 4", "run torip", "use torip", "exec torip", "start torip", "launch torip", "exploit torip", "execute torip"}, func() { AnonimityFunctions("torip") }},
-        {[]string{"? 4", "info 4", "help 4", "torip", "info torip", "help torip"}, func() {menus.HelpInfoTorsocksTorIp(Function)}},
+        {[]string{"? 4", "info 4", "help 4", "torip", "info torip", "help torip"}, func() { menus.HelpInfoTorsocksTorIp(Function) }},
 
         {[]string{"5", "run 5", "use 5", "exec 5", "start 5", "launch 5", "exploit 5", "execute 5", "run chains", "use chains", "exec chains", "start chains", "launch chains", "exploit chains", "execute chains"}, func() { AnonimityFunctions("chains") }},
-        {[]string{"? 5", "info 5", "help 5", "chains", "info chains", "help chains"}, func() {menus.HelpInfoTorsocksChains(Function)}},
+        {[]string{"? 5", "info 5", "help 5", "chains", "info chains", "help chains"}, func() { menus.HelpInfoTorsocksChains(Function) }},
 
         {[]string{"6", "run 6", "use 6", "exec 6", "start 6", "launch 6", "exploit 6", "execute 6", "run reload", "use reload", "exec reload", "start reload", "launch reload", "exploit reload", "execute reload"}, func() { AnonimityFunctions("reload") }},
-        {[]string{"? 6", "info 6", "help 6", "reload", "info reload", "help reload"}, func() {menus.HelpInfoTorsocksReload(Function)}},
+        {[]string{"? 6", "info 6", "help 6", "reload", "info reload", "help reload"}, func() { menus.HelpInfoTorsocksReload(Function) }},
 
         {[]string{"7", "run 7", "use 7", "exec 7", "start 7", "launch 7", "exploit 7", "execute 7", "run exitnode", "use exitnode", "exec exitnode", "start exitnode", "launch exitnode", "exploit exitnode", "execute exitnode"}, func() { AnonimityFunctions("exitnode") }},
-        {[]string{"? 7", "info 7", "help 7", "exitnode", "info exitnode", "help exitnode"}, func() {menus.HelpInfoTorsocksExitnode(Function)}},
+        {[]string{"? 7", "info 7", "help 7", "exitnode", "info exitnode", "help exitnode"}, func() { menus.HelpInfoTorsocksExitnode(Function) }},
 
         {[]string{"8", "run 8", "use 8", "exec 8", "start 8", "launch 8", "exploit 8", "execute 8", "run restore", "use restore", "exec restore", "start restore", "launch restore", "exploit restore", "execute restore"}, func() { AnonimityFunctions("restore") }},
-        {[]string{"? 8", "info 8", "help 8", "restore", "info restore", "help restore"}, func() {menus.HelpInfoTorsocksRestore(Function)}},
+        {[]string{"? 8", "info 8", "help 8", "restore", "info restore", "help restore"}, func() { menus.HelpInfoTorsocksRestore(Function) }},
 
         {[]string{"9", "run 9", "use 9", "exec 9", "start 9", "launch 9", "exploit 9", "execute 9", "run stop", "use stop", "exec stop", "start stop", "launch stop", "exploit stop", "execute stop"}, func() { AnonimityFunctions("stop") }},
-        {[]string{"? 9", "info 9", "help 9", "stop", "info stop", "help stop"}, func() {menus.HelpInfoTorsocksStop(Function)}},
+        {[]string{"? 9", "info 9", "help 9", "stop", "info stop", "help stop"}, func() { menus.HelpInfoTorsocksStop(Function) }},
 
         {[]string{"10", "run 10", "use 10", "exec 10", "start 10", "launch 10", "exploit 10", "execute 10", "run verses", "use verses", "exec verses", "start verses", "launch verses", "exploit verses", "execute verses"}, scriptures.ScriptureNarrators},
         {[]string{"? 10", "verses", "info 10", "help 10", "info verses", "help verses"}, menus.HelpInfoVerses},
@@ -523,14 +221,15 @@ func handleSetCommand(parts []string) {
         "targets": &utils.RHost,
         "proxy": &utils.Proxies,
         "script": &utils.Script,
-        "output": &utils.SecLogs,
         "name": &utils.BeefName,
+        "output": &utils.SecLogs,
         "build": &utils.BuildName,
         "proxies": &utils.Proxies,
         "passwd": &utils.BeefPass,
         "gateway": &utils.GateWay,
         "fakedns": &utils.FakeDns,
         "spoofer": &utils.Spoofer,
+        "venvname": &utils.VenvName,
         "outputlog": &utils.SecLogs,
         "toolsdir": &utils.ToolsDir,
         "ddosmode": &utils.DDosMode,
@@ -541,7 +240,6 @@ func handleSetCommand(parts []string) {
         "outputlogs": &utils.SecLogs,
         "wordlist": &utils.WordsList,
         "listeners": &utils.Listener,
-        "venvname": &utils.VenvName,
         "innericon": &utils.InnerIcon,
         "outericon": &utils.OuterIcon,
         "buildname": &utils.BuildName,
@@ -570,46 +268,13 @@ func handleSetCommand(parts []string) {
 
     if len(suggestions) > 0 {
         fmt.Printf("%s[!] %sKey '%s%s%s' is invalid. Did you mean one of these?%s\n\n", bcolors.Yellow, bcolors.Endc, bcolors.Bold, key, bcolors.Endc, bcolors.Endc)
-
-        maxWidth := 0
-        for _, s := range suggestions {
-            if len(s) > maxWidth {
-                maxWidth = len(s)
-            }
-        }
-        maxWidth += 1
-
-        cols := 5
-        if len(suggestions) < cols {
-            cols = len(suggestions)
-        }
-
-        for i := 0; i < len(suggestions); i += cols {
-            for j := 0; j < cols && i+j < len(suggestions); j++ {
-                fmt.Printf(" -> %s%-*s%s", bcolors.Green, maxWidth, suggestions[i+j], bcolors.Endc)
-            }
-            fmt.Printf("%s", "\n")
-        }
+        printColumns(suggestions, " -> ")
         fmt.Printf("%s", "\n")
         return
     }
 
     fmt.Printf("%s[!] %sKey '%s%s%s' is invalid. Available keys:%s\n\n", bcolors.Yellow, bcolors.Endc, bcolors.Bold, key, bcolors.Endc, bcolors.Endc)
-    maxWidth := 0
-    for _, k := range validKeys {
-        if len(k) > maxWidth {
-            maxWidth = len(k)
-        }
-    }
-    maxWidth += 1
-
-    cols := 5
-    for i := 0; i < len(validKeys); i += cols {
-        for j := 0; j < cols && i+j < len(validKeys); j++ {
-            fmt.Printf(" -> %s%-*s%s", bcolors.Green, maxWidth, validKeys[i+j], bcolors.Endc)
-        }
-        fmt.Printf("%s", "\n")
-    }
+    printColumns(validKeys, " -> ")
 }
 
 func handleUnsetCommand(parts []string) {
@@ -619,45 +284,19 @@ func handleUnsetCommand(parts []string) {
     }
     key := parts[1]
     unsetValues := map[string]*string{
-        "func": &Function,
-        "funcs": &Function,
-        "module": &Function,
-        "ssid": &utils.Ssid,
-        "mode": &utils.NeMode,
-        "function": &Function,
-        "lhost": &utils.LHost,
-        "lport": &utils.LPort,
-        "hport": &utils.HPort,
-        "rhost": &utils.RHost,
-        "rhosts": &utils.RHost,
-        "functions": &Function,
-        "target": &utils.RHost,
-        "distro": &utils.Distro,
-        "targets": &utils.RHost,
-        "proxy": &utils.Proxies,
-        "script": &utils.Script,
-        "output": &utils.SecLogs,
-        "name": &utils.BeefName,
-        "build": &utils.BuildName,
-        "proxies": &utils.Proxies,
-        "passwd": &utils.BeefPass,
-        "gateway": &utils.GateWay,
-        "fakedns": &utils.FakeDns,
-        "spoofer": &utils.Spoofer,
-        "outputlog": &utils.SecLogs,
-        "toolsdir": &utils.ToolsDir,
-        "ddosmode": &utils.DDosMode,
-        "recondir": &utils.ReconDir,
-        "password": &utils.PassWord,
-        "protocol": &utils.Protocol,
-        "listener": &utils.Listener,
-        "outputlogs": &utils.SecLogs,
-        "wordlist": &utils.WordsList,
-        "listeners": &utils.Listener,
-        "venvname": &utils.VenvName,
-        "innericon": &utils.InnerIcon,
-        "outericon": &utils.OuterIcon,
-        "buildname": &utils.BuildName,
+        "func": &Function, "funcs": &Function, "module": &Function,
+        "ssid": &utils.Ssid, "mode": &utils.NeMode, "function": &Function,
+        "lhost": &utils.LHost, "lport": &utils.LPort, "hport": &utils.HPort,
+        "rhost": &utils.RHost, "rhosts": &utils.RHost, "functions": &Function,
+        "target": &utils.RHost, "distro": &utils.Distro, "targets": &utils.RHost,
+        "proxy": &utils.Proxies, "script": &utils.Script, "output": &utils.SecLogs,
+        "name": &utils.BeefName, "build": &utils.BuildName, "proxies": &utils.Proxies,
+        "passwd": &utils.BeefPass, "gateway": &utils.GateWay, "fakedns": &utils.FakeDns,
+        "spoofer": &utils.Spoofer, "outputlog": &utils.SecLogs, "toolsdir": &utils.ToolsDir,
+        "ddosmode": &utils.DDosMode, "recondir": &utils.ReconDir, "password": &utils.PassWord,
+        "protocol": &utils.Protocol, "listener": &utils.Listener, "outputlogs": &utils.SecLogs,
+        "wordlist": &utils.WordsList, "listeners": &utils.Listener, "venvname": &utils.VenvName,
+        "innericon": &utils.InnerIcon, "outericon": &utils.OuterIcon, "buildname": &utils.BuildName,
         "obfuscator": &utils.Obfuscator,
     }
 
@@ -683,44 +322,31 @@ func handleUnsetCommand(parts []string) {
 
     if len(suggestions) > 0 {
         fmt.Printf("%s[!] %sKey '%s%s%s' is invalid. Did you mean one of these?%s\n\n", bcolors.Yellow, bcolors.Endc, bcolors.Bold, key, bcolors.Endc, bcolors.Endc)
-
-        maxWidth := 0
-        for _, s := range suggestions {
-            if len(s) > maxWidth {
-                maxWidth = len(s)
-            }
-        }
-        maxWidth += 1
-
-        cols := 5
-        if len(suggestions) < cols {
-            cols = len(suggestions)
-        }
-
-        for i := 0; i < len(suggestions); i += cols {
-            for j := 0; j < cols && i+j < len(suggestions); j++ {
-                fmt.Printf(" -> %s%-*s%s", bcolors.Green, maxWidth, suggestions[i+j], bcolors.Endc)
-            }
-            fmt.Printf("%s", "\n")
-        }
+        printColumns(suggestions, " -> ")
         fmt.Printf("%s", "\n")
         return
     }
 
     fmt.Printf("%s[!] %sKey '%s%s%s' is invalid. Available keys:%s\n\n", bcolors.Yellow, bcolors.Endc, bcolors.Bold, key, bcolors.Endc, bcolors.Endc)
+    printColumns(validKeys, " - ")
+}
 
+func printColumns(items []string, prefix string) {
     maxWidth := 0
-    for _, k := range validKeys {
-        if len(k) > maxWidth {
-            maxWidth = len(k)
+    for _, s := range items {
+        if len(s) > maxWidth {
+            maxWidth = len(s)
         }
     }
-    maxWidth += 1
+    maxWidth++
 
     cols := 5
-    for i := 0; i < len(validKeys); i += cols {
-        for j := 0; j < cols && i+j < len(validKeys); j++ {
-            fmt.Printf(" - %s%-*s%s", bcolors.Green, maxWidth, validKeys[i+j], bcolors.Endc)
+    if len(items) < cols {
+        cols = len(items)
+    }
+    for i := 0; i < len(items); i += cols {
+        for j := 0; j < cols && i+j < len(items); j++ {
+            fmt.Printf("%s%s%-*s%s", prefix, bcolors.Green, maxWidth, items[i+j], bcolors.Endc)
         }
         fmt.Printf("%s", "\n")
     }
@@ -728,7 +354,7 @@ func handleUnsetCommand(parts []string) {
 
 func executeFunction() {
     if Function == "" {
-        Notify(NOTIFY_ERROR, "No MODULE was set. Use 'show modules' for details.")
+        fmt.Printf("%s[!] No MODULE was set. Use 'show modules' for details.%s\n", bcolors.BrightRed, bcolors.Endc)
         return
     }
     AnonimityFunctions(Function)
@@ -739,7 +365,7 @@ func AnonimityFunctions(functionName string, args ...interface{}) {
     for _, fn := range rootFunctions {
         if functionName == fn {
             if err := checkRootPrivileges(); err != nil {
-                Notify(NOTIFY_ERROR, err.Error())
+                fmt.Printf("%s[!] %s%s\n", bcolors.BrightRed, err.Error(), bcolors.Endc)
                 return
             }
             break
@@ -748,15 +374,15 @@ func AnonimityFunctions(functionName string, args ...interface{}) {
 
     if utils.Proxies != "" {
         menus.PrintSelected(menus.PrintOptions{
-            IFACE:       utils.IFace,
-            DISTRO:      utils.Distro,
-            OUTPUTLOGS:  utils.SecLogs,
-            PROXIES:     utils.Proxies,
-            FUNCTION:    functionName,
+            IFACE:      utils.IFace,
+            DISTRO:     utils.Distro,
+            OUTPUTLOGS: utils.SecLogs,
+            PROXIES:    utils.Proxies,
+            FUNCTION:   functionName,
         }, true, false)
 
         if err := utils.SetProxy(utils.Proxies); err != nil {
-            Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to set proxy: %v", err))
+            fmt.Printf("%s[!] Failed to set proxy: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
         }
     } else {
         menus.PrintSelected(menus.PrintOptions{
@@ -767,120 +393,95 @@ func AnonimityFunctions(functionName string, args ...interface{}) {
         }, true, false)
     }
 
-    activeInterface := getActiveInterface()
-    Notify(NOTIFY_INFO, fmt.Sprintf("Using interface: %s", activeInterface))
+    activeInterface := utils.InterFace()
 
     commands := map[string]func(){
-        "setups": func() { 
+        "setups": func() {
             banners.GraphicsTorNet()
-            setups.CheckMissing() 
+            setups.CheckMissing()
         },
-        "vanish": func() { 
+        "vanish": func() {
             banners.GraphicsTorNet()
-
-            if err := CreateConfigBackups(); err != nil {
-                Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to create backups: %v", err))
+            if err := toR(activeInterface); err != nil {
+                fmt.Printf("%s[!] Failed to configure Tor network: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
             }
-            
-            if err := configureTorNetwork(activeInterface); err != nil {
-                Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to configure Tor network: %v", err))
-            }
-        },
-        "status": func() { 
-            banners.GraphicsTorNet()
-            CheckServiceStatus()
-            TorStatus(0) 
-        },
-        "torip": func() { 
-            banners.GraphicsTorNet()
-            CheckIP()
             CheckLeakTest()
-            TorStatus(0) 
-        },
-        "exitnode": func() { 
-            banners.GraphicsTorNet()
-            TorCircuit() 
-        },
-        "restore": func() { 
-            banners.GraphicsTorNet()
-            if err := ResetToDefault(false, false); err != nil {
-                Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to reset: %v", err))
-            }
-        },
-        "chains": func() { 
-            banners.GraphicsTorNet()
-            subprocess.Run("tail -vf /var/log/privoxy/logfile") 
-        },
-        "reload": func() { 
-            banners.GraphicsTorNet()
-            if err := ConfigTorrc(); err != nil {
-                Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to configure torrc: %v", err))
-            }
-            if err := ConfigFirewall(); err != nil {
-                Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to configure firewall: %v", err))
-            }
-            CheckIP() 
-        },
-        "stop": func() { 
-            banners.GraphicsTorNet()
-            if err := KillTor(); err != nil {
-                Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to stop Tor: %v", err))
-            }
-            CheckServiceStatus()
             TorStatus(0)
         },
-        "1": func() { 
-            banners.GraphicsTorNet()
-            setups.CheckMissing() 
-        },
-        "2": func() { 
-            banners.GraphicsTorNet()
-            if err := configureTorNetwork(activeInterface); err != nil {
-                Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to configure Tor network: %v", err))
-            }
-        },
-        "3": func() { 
+        "status": func() {
             banners.GraphicsTorNet()
             CheckServiceStatus()
-            TorStatus(0) 
         },
-        "4": func() { 
+        "torip": func() {
             banners.GraphicsTorNet()
-            CheckIP()
-            CheckLeakTest()
-            TorStatus(0) 
+            TorStatus(0)
         },
-        "5": func() { 
+        "exitnode": func() {
             banners.GraphicsTorNet()
-            TorCircuit() 
+            //TorCircuit()
         },
-        "6": func() { 
+        "restore": func() {
             banners.GraphicsTorNet()
             if err := ResetToDefault(false, false); err != nil {
-                Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to reset: %v", err))
+                fmt.Printf("%s[!] Failed to reset: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
             }
         },
-        "7": func() { 
+        "chains": func() {
             banners.GraphicsTorNet()
-            subprocess.Run("tail -vf /var/log/privoxy/logfile") 
+            subprocess.Run("tail -vf /var/log/privoxy/logfile")
         },
-        "8": func() { 
+        "reload": func() {
             banners.GraphicsTorNet()
             if err := ConfigTorrc(); err != nil {
-                Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to configure torrc: %v", err))
+                fmt.Printf("%s[!] Failed to configure torrc: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
             }
             if err := ConfigFirewall(); err != nil {
-                Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to configure firewall: %v", err))
+                fmt.Printf("%s[!] Failed to configure firewall: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
             }
-            CheckIP() 
         },
-        "9": func() { 
+        "stop": func() {
             banners.GraphicsTorNet()
             if err := KillTor(); err != nil {
-                Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to stop Tor: %v", err))
+                fmt.Printf("%s[!] Failed to stop Tor: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
             }
-            CheckServiceStatus()
+        },
+        "1": func() { banners.GraphicsTorNet(); setups.CheckMissing() },
+        "2": func() {
+            banners.GraphicsTorNet()
+            if err := toR(activeInterface); err != nil {
+                fmt.Printf("%s[!] Failed to configure Tor network: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
+            }
+            CheckLeakTest()
             TorStatus(0)
+        },
+        "3": func() { banners.GraphicsTorNet(); CheckServiceStatus() },
+        "4": func() { banners.GraphicsTorNet(); TorStatus(0)},
+        //"5": func() { banners.GraphicsTorNet(); TorCircuit() },
+        "6": func() {
+            banners.GraphicsTorNet()
+            if err := ResetToDefault(false, false); err != nil {
+                fmt.Printf("%s[!] Failed to reset: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
+            }
+        },
+        "7": func() {
+            banners.GraphicsTorNet()
+            subprocess.Run("tail -vf /var/log/privoxy/logfile")
+        },
+        "8": func() {
+            banners.GraphicsTorNet()
+            if err := ConfigTorrc(); err != nil {
+                fmt.Printf("%s[!] Failed to configure torrc: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
+            }
+            if err := ConfigFirewall(); err != nil {
+                fmt.Printf("%s[!] Failed to configure firewall: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
+            }
+            TorStatus(0)
+        },
+        "9": func() {
+            banners.GraphicsTorNet()
+            if err := KillTor(); err != nil {
+                fmt.Printf("%s[!] Failed to stop Tor: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
+            }
         },
     }
 
@@ -892,7 +493,7 @@ func AnonimityFunctions(functionName string, args ...interface{}) {
     }
 
     if num, err := strconv.Atoi(functionName); err == nil {
-        Notify(NOTIFY_ERROR, fmt.Sprintf("Number %d is invalid. Valid numbers are 1-10.", num))
+        fmt.Printf("%s[!] Number %d is invalid. Valid numbers are 1-10.%s\n", bcolors.BrightRed, num, bcolors.Endc)
         menus.ListTorsocksFunctions(Function)
         return
     }
@@ -901,75 +502,183 @@ func AnonimityFunctions(functionName string, args ...interface{}) {
     for _, cmd := range textCommands {
         lowerCmd := strings.ToLower(cmd)
         if strings.HasPrefix(lowerCmd, lowerInput) || strings.Contains(lowerCmd, lowerInput) || utils.Levenshtein(lowerInput, lowerCmd) <= 2 {
-            Notify(NOTIFY_WARNING, fmt.Sprintf("Function '%s' is invalid. Did you mean '%s'?", functionName, cmd))
+            fmt.Printf("%s[!] Function '%s' is invalid. Did you mean '%s'?%s\n", bcolors.BrightYellow, functionName, cmd, bcolors.Endc)
             return
         }
     }
 
-    Notify(NOTIFY_ERROR, fmt.Sprintf("Module '%s' is invalid.", functionName))
+    fmt.Printf("%s[!] Module '%s' is invalid.%s\n", bcolors.BrightRed, functionName, bcolors.Endc)
     menus.ListTorsocksFunctions(Function)
 }
 
-func configureTorNetwork(interfaceName string) error {
-    Notify(NOTIFY_TOR, fmt.Sprintf("Configuring Tor network on interface: %s", interfaceName))
+func getTorUserID() string {
+    torUsers := []string{"debian-tor", "tor", "_tor"}
+
+    for _, user := range torUsers {
+        cmd := exec.Command("id", "-u", user)
+        output, err := cmd.Output()
+        if err == nil {
+            uid := strings.TrimSpace(string(output))
+            if uid != "" {
+                return uid
+            }
+        }
+    }
+
+    fmt.Printf("%s[!] Tor user not found! Defaulting to debian-tor%s\n", bcolors.BrightYellow, bcolors.Endc)
+    return "debian-tor"
+}
+
+func getDNSUserID() string {
+    dnsUsers := []string{"dnsmasq", "nobody", "systemd-resolve"}
+
+    for _, user := range dnsUsers {
+        cmd := exec.Command("id", "-u", user)
+        output, err := cmd.Output()
+        if err == nil {
+            uid := strings.TrimSpace(string(output))
+            if uid != "" {
+                return uid
+            }
+        }
+    }
+
+    fmt.Printf("%s[!] DNS user not found, using nobody (UID 65534)%s\n", bcolors.BrightYellow, bcolors.Endc)
+    return "65534"
+}
+
+func isTorRunning() bool {
+    cmd := exec.Command("systemctl", "is-active", torUnit())
+    output, err := cmd.Output()
+    if err != nil {
+        return false
+    }
+    return strings.TrimSpace(string(output)) == "active"
+}
+
+func waitForService(service string, maxAttempts int) error {
+    for i := 0; i < maxAttempts; i++ {
+        cmd := exec.Command("systemctl", "is-active", service)
+        output, err := cmd.Output()
+        if err == nil && strings.TrimSpace(string(output)) == "active" {
+            return nil
+        }
+        time.Sleep(2 * time.Second)
+    }
+    return fmt.Errorf("service %s not ready after %d attempts", service, maxAttempts)
+}
+
+func serviceExists(service string) bool {
+    cmd := exec.Command("systemctl", "list-unit-files", service)
+    output, err := cmd.Output()
+    if err != nil {
+        return false
+    }
+    return strings.Contains(string(output), service)
+}
+
+func getSquidConfigPath() string {
+    possiblePaths := []string{
+        "/etc/squid/squid.conf",
+        "/etc/squid3/squid.conf",
+        "/opt/squid/etc/squid.conf",
+        "/usr/local/etc/squid/squid.conf",
+        "/usr/local/squid/etc/squid.conf",
+    }
+
+    for _, path := range possiblePaths {
+        if _, err := os.Stat(path); err == nil {
+            return path
+        }
+    }
+
+    defaultPath := "/etc/squid/squid.conf"
+    if err := os.MkdirAll("/etc/squid", 0755); err != nil {
+        fmt.Printf("%s[!] Failed to create squid directory: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
+        return defaultPath
+    }
+    return defaultPath
+}
+
+func checkRootPrivileges() error {
+    if os.Geteuid() != 0 {
+        return fmt.Errorf("this function requires root privileges. Please run with sudo or as root")
+    }
+    return nil
+}
+
+func toR(interfaceName string) error {
+    fmt.Printf("%s[+] Configuring Tor network on interface: %s%s\n", bcolors.BrightMagenta, interfaceName, bcolors.Endc)
+
+    if err := DisableIPv6(); err != nil {
+        fmt.Printf("%s[!] Could not disable IPv6: %v%s\n", bcolors.BrightYellow, err, bcolors.Endc)
+    }
+    if err := DisableSystemdResolvedStub(); err != nil {
+        fmt.Printf("%s[!] Could not disable resolved stub: %v%s\n", bcolors.BrightYellow, err, bcolors.Endc)
+    }
 
     if err := ConfigureResolv(); err != nil {
-        return fmt.Errorf("failed to configure resolv.conf: %v", err)
+        return fmt.Errorf("Failed to configure resolv.conf: %v\n", err)
     }
 
     if err := ConfigChangeMac(interfaceName); err != nil {
-        Notify(NOTIFY_WARNING, fmt.Sprintf("MAC changer issue (non-critical): %v", err))
+        fmt.Printf("%s[!] MAC changer issue (non-critical): %v%s\n", bcolors.BrightYellow, err, bcolors.Endc)
         if err := ChangeMacDirect(interfaceName); err != nil {
-            Notify(NOTIFY_WARNING, "MAC randomization disabled (non-critical)")
+            fmt.Printf("%s[!] MAC randomization disabled (non-critical)%s\n", bcolors.BrightYellow, bcolors.Endc)
         }
     }
 
     if err := ConfigDhclient(); err != nil {
-        return fmt.Errorf("failed to configure dhclient: %v", err)
+        return fmt.Errorf("Failed to configure dhclient: %v\n", err)
     }
 
     if err := ConfigDnsmasq(); err != nil {
-        return fmt.Errorf("failed to configure dnsmasq: %v", err)
+        return fmt.Errorf("Failed to configure dnsmasq: %v\n", err)
     }
 
     if err := ConfigSquid(); err != nil {
-        return fmt.Errorf("failed to configure squid: %v", err)
+        return fmt.Errorf("Failed to configure squid: %v\n", err)
     }
 
     if err := ConfigPrivoxy(); err != nil {
-        return fmt.Errorf("failed to configure privoxy: %v", err)
+        return fmt.Errorf("Failed to configure privoxy: %v\n", err)
     }
 
     if err := ConfigTorrc(); err != nil {
-        return fmt.Errorf("failed to configure torrc: %v", err)
+        return fmt.Errorf("Failed to configure torrc: %v\n", err)
     }
 
     if err := StartTorServices(); err != nil {
-        return fmt.Errorf("failed to start Tor services: %v", err)
+        return fmt.Errorf("Failed to start Tor services: %v\n", err)
     }
 
     if err := ConfigFirewall(); err != nil {
-        return fmt.Errorf("failed to configure firewall: %v", err)
+        return fmt.Errorf("Failed to configure firewall: %v\n", err)
     }
 
     if err := CheckServiceStatus(); err != nil {
-        Notify(NOTIFY_WARNING, fmt.Sprintf("Service status check warning: %v", err))
+        fmt.Printf("%s[!] Service status check warning: %v%s\n", bcolors.BrightYellow, err, bcolors.Endc)
     }
-
-    CheckIP()
-    CheckLeakTest()
-    TorStatus(0)
-
     return nil
+}
+
+func torUnit() string {
+    for _, u := range []string{"tor@default.service", "tor.service"} {
+        cmd := exec.Command("systemctl", "list-unit-files", u)
+        if err := cmd.Run(); err == nil {
+            return u
+        }
+    }
+    return "tor@default.service"
 }
 
 func ChangeMacDirect(interfaceName string) error {
     if interfaceName == "" {
-        interfaceName = getActiveInterface()
+        interfaceName = utils.InterFace()
     }
 
     if err := utils.LocateTool("macchanger"); err != nil {
-        return fmt.Errorf("macchanger not found: %v", err)
+        return fmt.Errorf("macchanger not found: %v\n", err)
     }
 
     commands := []string{
@@ -977,151 +686,174 @@ func ChangeMacDirect(interfaceName string) error {
         fmt.Sprintf("sudo macchanger -r %s", interfaceName),
         fmt.Sprintf("sudo ip link set %s up", interfaceName),
     }
-    
+
     for _, cmdStr := range commands {
         cmd := exec.Command("bash", "-c", cmdStr)
         output, err := cmd.CombinedOutput()
         if err != nil {
-            Notify(NOTIFY_ERROR, fmt.Sprintf("MAC changer command failed: %s", cmdStr))
-            return fmt.Errorf("failed to change MAC: %v", err)
+            fmt.Printf("%s[!] MAC changer command failed: %s%s\n", bcolors.BrightRed, cmdStr, bcolors.Endc)
+            return fmt.Errorf("Failed to change MAC: %v\n", err)
         }
-        Notify(NOTIFY_INFO, string(output))
+        fmt.Printf("%s[+] %s%s\n", bcolors.BrightBlue, string(output), bcolors.Endc)
         time.Sleep(200 * time.Millisecond)
     }
-    
-    Notify(NOTIFY_SUCCESS, fmt.Sprintf("MAC address changed for interface %s", interfaceName))
+
+    fmt.Printf("%s[+] MAC address changed for interface %s%s\n", bcolors.BrightGreen, interfaceName, bcolors.Endc)
     return nil
 }
 
 func ConfigChangeMac(interfaceName string) error {
-    if err := utils.LocateTool("macchanger"); err != nil {
-        Notify(NOTIFY_WARNING, "macchanger not found, MAC address randomization disabled")
+    macchangerPath, err := exec.LookPath("macchanger")
+    if err != nil {
+        fmt.Printf("%s[!] macchanger not found, MAC address randomization disabled%s\n", bcolors.BrightYellow, bcolors.Endc)
         return nil
     }
 
     if interfaceName == "" {
-        interfaceName = getActiveInterface()
+        interfaceName = utils.InterFace()
     }
 
-    cmd := exec.Command("ip", "link", "show", interfaceName)
-    if err := cmd.Run(); err != nil {
-        Notify(NOTIFY_WARNING, fmt.Sprintf("Interface %s not found, using fallback", interfaceName))
-        interfaceName = getActiveInterface()
+    if err := exec.Command("ip", "link", "show", interfaceName).Run(); err != nil {
+        fmt.Printf("%s[!] Interface %s not found, using fallback%s\n", bcolors.BrightYellow, interfaceName, bcolors.Endc)
+        interfaceName = utils.InterFace()
         if interfaceName == "eth0" {
             if err := exec.Command("ip", "link", "show", "eth0").Run(); err != nil {
-                Notify(NOTIFY_WARNING, "No valid interface found, MAC changer will be skipped")
+                fmt.Printf("%s[!] No valid interface found, MAC changer will be skipped%s\n", bcolors.BrightYellow, bcolors.Endc)
                 return nil
             }
         }
     }
 
     content := fmt.Sprintf(`
-# Generated by africana-framework. Delete at your own risk!
 [Unit]
-Description=changes mac for %%I
-Wants=network.target
-Before=network.target
-BindsTo=sys-subsystem-net-devices-%%i.device
-After=sys-subsystem-net-devices-%%i.device
+Description=Changes MAC for %%I
+Wants=network-pre.target
+After=network-pre.target
+
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/macchanger -r %%I
+ExecStart=%s -r %%I
 RemainAfterExit=yes
+
 [Install]
 WantedBy=multi-user.target
-`)
-    
-    filePath := "/etc/systemd/system/changemac@.service"
-    
+`, macchangerPath)
+
+    filePath := fmt.Sprintf("/etc/systemd/system/changemac@%s.service", interfaceName)
+
     if _, err := os.Stat(filePath); os.IsNotExist(err) {
         if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
-            Notify(NOTIFY_WARNING, fmt.Sprintf("Failed to create macchanger service: %v", err))
+            fmt.Printf("%s[!] Failed to create macchanger service: %v%s\n", bcolors.BrightYellow, err, bcolors.Endc)
             return nil
         }
-        Notify(NOTIFY_SUCCESS, fmt.Sprintf("Created macchanger systemd service: %s", filePath))
-
-        exec.Command("sudo", "systemctl", "daemon-reload").Run()
+        fmt.Printf("%s[+] Created macchanger systemd template: %s%s\n", bcolors.BrightGreen, filePath, bcolors.Endc)
     }
 
-    specificService := fmt.Sprintf("/etc/systemd/system/changemac@%s.service", interfaceName)
-    if _, err := os.Stat(specificService); os.IsNotExist(err) {
-        if err := exec.Command("ln", "-sf", filePath, specificService).Run(); err != nil {
-            Notify(NOTIFY_WARNING, fmt.Sprintf("Could not create service link: %v", err))
-        }
+    if err := exec.Command("sudo", "systemctl", "daemon-reload").Run(); err != nil {
+        fmt.Printf("%s[!] daemon-reload failed: %v%s\n", bcolors.BrightYellow, err, bcolors.Endc)
     }
-    
+
+    //instance := fmt.Sprintf("changemac@%s.service", interfaceName)
+    //if err := exec.Command("sudo", "systemctl", "enable", instance).Run(); err != nil {
+    //    fmt.Printf("%s[!] Could not enable %s: %v%s\n", bcolors.BrightYellow, instance, err, bcolors.Endc)
+    //}
+
     return nil
 }
 
 func ConfigDhclient() error {
     if err := utils.LocateTool("dhclient"); err != nil {
-        Notify(NOTIFY_WARNING, "dhclient not found, skipping configuration")
+        fmt.Printf("%s[!] dhclient not found, skipping configuration%s\n", bcolors.BrightYellow, bcolors.Endc)
         return nil
     }
 
-    filePath := "/etc/dhcp/dhclient.conf.bak_africana"
-    if _, err := os.Stat(filePath); os.IsNotExist(err) {
-        if _, err := os.Stat("/etc/dhcp/dhclient.conf"); err == nil {
-            subprocess.Run("cp -r /etc/dhcp/dhclient.conf /etc/dhcp/dhclient.conf.bak_africana")
-            
-            if err := os.MkdirAll("/etc/dhcp", 0755); err != nil {
-                return fmt.Errorf("failed to create dhcp directory: %v", err)
-            }
-            
-            filesToReplacements := map[string]map[string]string{
-                "/etc/dhcp/dhclient.conf": {
-                    "#prepend domain-name-servers 127.0.0.1;": "prepend domain-name-servers 127.0.0.1, 1.1.1.1, 1.0.0.1, 8.8.8.8, 8.8.4.4;",
-                },
-            }
-            utils.Editors(filesToReplacements)
-            Notify(NOTIFY_SUCCESS, "Dhclient configured")
-        } else {
-            content := `# Generated by africana-framework
-prepend domain-name-servers 127.0.0.1, 1.1.1.1, 8.8.8.8;
-`
-            if err := os.MkdirAll("/etc/dhcp", 0755); err != nil {
-                return fmt.Errorf("failed to create dhcp directory: %v", err)
-            }
-            if err := os.WriteFile("/etc/dhcp/dhclient.conf", []byte(content), 0644); err != nil {
-                return fmt.Errorf("failed to write dhclient.conf: %v", err)
-            }
-        }
+    configPath := "/etc/dhcp/dhclient.conf"
+    backupPath := configPath + ".bak_afr"
+
+    if configAlreadyConfigured(backupPath) {
+        fmt.Printf("%s[+] Dhclient already configured, skipping%s\n", bcolors.BrightCyan, bcolors.Endc)
+        return nil
     }
+
+    if _, err := os.Stat(configPath); err != nil {
+        return nil
+    }
+
+    if err := os.MkdirAll("/etc/dhcp", 0755); err != nil {
+        return fmt.Errorf("Failed to create dhcp directory: %v\n", err)
+    }
+
+    if err := exec.Command("sudo", "cp", configPath, backupPath).Run(); err != nil {
+        return fmt.Errorf("Failed to backup dhclient.conf: %v\n", err)
+    }
+
+    filesToReplacements := map[string]map[string]string{
+        configPath: {
+            "#prepend domain-name-servers 127.0.0.1;": "prepend domain-name-servers 127.0.0.1;",
+        },
+    }
+    utils.Editors(filesToReplacements)
+    fmt.Printf("%s[+] Dhclient configured ...%s\n", bcolors.BrightGreen, bcolors.Endc)
     return nil
 }
 
 func ConfigDnsmasq() error {
     if err := utils.LocateTool("dnsmasq"); err != nil {
-        Notify(NOTIFY_WARNING, "dnsmasq not found, skipping configuration")
+        fmt.Printf("%s[!] dnsmasq not found, skipping configuration%s\n", bcolors.BrightYellow, bcolors.Endc)
         return nil
     }
 
-    filePath := "/etc/dnsmasq.conf.bak_africana"
-    if _, err := os.Stat(filePath); os.IsNotExist(err) {
-        if _, err := os.Stat("/etc/dnsmasq.conf"); err == nil {
-            subprocess.Run("cp -r /etc/dnsmasq.conf /etc/dnsmasq.conf.bak_africana")
-        }
-        
-        content := `# Generated by africana-framework. Delete at your own risk!
-port=5353
-listen-address=127.0.0.1
-bind-interfaces
-no-resolv
-no-poll
-server=127.0.0.1#9053
-cache-size=1000
-`
-        if err := os.WriteFile("/etc/dnsmasq.conf", []byte(content), 0644); err != nil {
-            return fmt.Errorf("failed to write dnsmasq.conf: %v", err)
-        }
-        Notify(NOTIFY_DNS, "Dnsmasq configured to use Tor for DNS")
+    configPath := "/etc/dnsmasq.conf"
+    backupPath := configPath + ".bak_afr"
+
+    if configAlreadyConfigured(backupPath) {
+        fmt.Printf("%s[+] Dnsmasq already configured, skipping%s\n", bcolors.BrightCyan, bcolors.Endc)
+        return nil
     }
+
+    exec.Command("sudo", "systemctl", "stop", "dnsmasq").Run()
+    time.Sleep(200 * time.Millisecond)
+
+    if _, err := os.Stat(configPath); err == nil {
+        if err := exec.Command("sudo", "cp", configPath, backupPath).Run(); err != nil {
+            return fmt.Errorf("Failed to backup dnsmasq.conf: %v\n", err)
+        }
+    }
+
+    filesToReplacements := map[string]map[string]string{
+        configPath: {
+            "#dhcp-ignore-names=tag:wpad-ignore": "\nport=53\nlisten-address=127.0.0.1\nbind-interfaces\nno-resolv\nserver=127.0.0.1#5353\ncache-size=1000",
+        },
+    }
+    utils.Editors(filesToReplacements)
+    fmt.Printf("%s[+] Dnsmasq configured to forward DNS to Tor (127.0.0.1:5353)%s\n", bcolors.BrightCyan, bcolors.Endc)
+    return nil
+}
+
+func DisableSystemdResolvedStub() error {
+    confPath := "/etc/systemd/resolved.conf"
+    content, err := os.ReadFile(confPath)
+    if err == nil && strings.Contains(string(content), "DNSStubListener=no") {
+        fmt.Printf("%s[+] systemd-resolved stub listener already disabled%s\n", bcolors.BrightCyan, bcolors.Endc)
+        return nil
+    }
+
+    newConf := `[Resolve]
+DNSStubListener=no
+`
+    if err := os.WriteFile(confPath, []byte(newConf), 0644); err != nil {
+        return fmt.Errorf("Failed to write resolved.conf: %v\n", err)
+    }
+
+    exec.Command("sudo", "systemctl", "stop", "systemd-resolved").Run()
+    exec.Command("sudo", "systemctl", "disable", "systemd-resolved").Run()
+    fmt.Printf("%s[+] systemd-resolved stub listener disabled%s\n", bcolors.BrightCyan, bcolors.Endc)
     return nil
 }
 
 func ConfigPrivoxy() error {
     if err := utils.LocateTool("privoxy"); err != nil {
-        Notify(NOTIFY_WARNING, "privoxy not found, skipping configuration")
+        fmt.Printf("%s[!] privoxy not found, skipping configuration%s\n", bcolors.BrightYellow, bcolors.Endc)
         return nil
     }
 
@@ -1130,7 +862,7 @@ func ConfigPrivoxy() error {
         "/usr/local/etc/privoxy/config",
         "/opt/privoxy/etc/config",
     }
-    
+
     configPath := ""
     for _, path := range possiblePaths {
         if _, err := os.Stat(path); err == nil {
@@ -1138,92 +870,69 @@ func ConfigPrivoxy() error {
             break
         }
     }
-    
+
     if configPath == "" {
         if err := os.MkdirAll("/etc/privoxy", 0755); err != nil {
-            return fmt.Errorf("failed to create privoxy directory: %v", err)
+            return fmt.Errorf("Failed to create privoxy directory: %v\n", err)
         }
         configPath = "/etc/privoxy/config"
     }
 
-    filePath := configPath + ".bak_africana"
-    if _, err := os.Stat(filePath); os.IsNotExist(err) {
-        if _, err := os.Stat(configPath); err == nil {
-            subprocess.Run("cp -r " + configPath + " " + filePath)
-        }
-        
-        content := `# Generated by africana-framework. Delete at your own risk!
-listen-address 127.0.0.1:8118
-forward-socks5t / 127.0.0.1:9050 .
-debug 1
-debug 2
-debug 1024
-debug 4096
-`
-        if err := os.WriteFile(configPath, []byte(content), 0644); err != nil {
-            return fmt.Errorf("failed to write privoxy config: %v", err)
-        }
-        Notify(NOTIFY_PROXY, "Privoxy configured to use Tor (127.0.0.1:9050)")
+    backupPath := configPath + ".bak_afr"
+    if configAlreadyConfigured(backupPath) {
+        fmt.Printf("%s[+] Privoxy already configured, skipping%s\n", bcolors.BrightCyan, bcolors.Endc)
+        return nil
     }
+
+    if _, err := os.Stat(configPath); err == nil {
+        if err := exec.Command("sudo", "cp", configPath, backupPath).Run(); err != nil {
+            return fmt.Errorf("Failed to backup privoxy config: %v\n", err)
+        }
+    }
+
+    filesToReplacements := map[string]map[string]string{
+        configPath: {
+            "#hide-console": "forward-socks5t / 127.0.0.1:9050 . \ndebug 1 # Log the destination for each request. See also debug 1024. \ndebug 2 # show each connection status \ndebug 1024 # Log the destination for requests Privoxy didn't let through, and the reason why. \ndebug 4096 # Startup banner and warnings.",
+        },
+    }
+    utils.Editors(filesToReplacements)
+    fmt.Printf("%s[+] Privoxy configured to use Tor (127.0.0.1:9050)%s\n", bcolors.BrightBlue, bcolors.Endc)
     return nil
 }
 
 func ConfigSquid() error {
     if err := utils.LocateTool("squid"); err != nil {
-        Notify(NOTIFY_WARNING, "squid not found, skipping configuration")
+        fmt.Printf("%s[!] squid not found, skipping configuration%s\n", bcolors.BrightYellow, bcolors.Endc)
         return nil
     }
 
     configPath := getSquidConfigPath()
-    filePath := configPath + ".bak_africana"
-    
-    if _, err := os.Stat(filePath); os.IsNotExist(err) {
-        if _, err := os.Stat(configPath); err == nil {
-            subprocess.Run("cp -r " + configPath + " " + filePath)
-        }
-        
-        content := `http_port 3129
-cache_peer 127.0.0.1 parent 8118 0 no-query default
-never_direct allow all
+    backupPath := configPath + ".bak_afr"
 
-# ACLs
-acl localnet src 127.0.0.0/8
-acl localnet src 10.0.0.0/8
-acl localnet src 172.16.0.0/12
-acl localnet src 192.168.0.0/16
-acl SSL_ports port 443
-acl Safe_ports port 80
-acl Safe_ports port 443
-acl Safe_ports port 8080
-acl CONNECT method CONNECT
-
-# Allow local networks
-http_access allow localnet
-http_access allow localhost
-
-# Deny rest
-http_access deny all
-
-# Settings
-shutdown_lifetime 0 seconds
-forwarded_for off
-request_header_access X-Forwarded-For deny all
-`
-        if err := os.MkdirAll(filepath.Dir(configPath), 0755); err != nil {
-            return fmt.Errorf("failed to create squid directory: %v", err)
-        }
-        
-        if err := os.WriteFile(configPath, []byte(content), 0644); err != nil {
-            return fmt.Errorf("failed to write squid config: %v", err)
-        }
-        Notify(NOTIFY_PROXY, "Squid configured to use Privoxy (127.0.0.1:8118)")
+    if configAlreadyConfigured(backupPath) {
+        fmt.Printf("%s[+] Squid already configured, skipping%s\n", bcolors.BrightCyan, bcolors.Endc)
+        return nil
     }
+
+    if _, err := os.Stat(configPath); err == nil {
+        if err := exec.Command("sudo", "cp", configPath, backupPath).Run(); err != nil {
+            return fmt.Errorf("Failed to backup squid config: %v\n", err)
+        }
+    }
+
+    filesToReplacements := map[string]map[string]string{
+        configPath: {
+            "http_port 3128": "http_port 3128\nforwarded_for off\nacl ftp proto FTP\nnever_direct allow all\nalways_direct allow ftp\nshutdown_lifetime 0 seconds\nhttpd_suppress_version_string on\ncache_peer 127.0.0.1 parent 8118 7 no-query default no-digest no-netdb-exchange",
+        },
+    }
+    utils.Editors(filesToReplacements)
+    fmt.Printf("%s[+] Squid configured to use Privoxy (127.0.0.1:8118)%s\n", bcolors.BrightBlue, bcolors.Endc)
     return nil
 }
 
 func ConfigTorrc() error {
     if err := utils.LocateTool("tor"); err != nil {
-        return fmt.Errorf("tor not found: %v", err)
+        return fmt.Errorf("tor not found: %v\n", err)
     }
 
     possiblePaths := []string{
@@ -1231,7 +940,7 @@ func ConfigTorrc() error {
         "/usr/local/etc/tor/torrc",
         "/opt/tor/etc/torrc",
     }
-    
+
     torrcPath := ""
     for _, path := range possiblePaths {
         if _, err := os.Stat(path); err == nil {
@@ -1239,185 +948,176 @@ func ConfigTorrc() error {
             break
         }
     }
-    
+
     if torrcPath == "" {
         if err := os.MkdirAll("/etc/tor", 0755); err != nil {
-            return fmt.Errorf("failed to create tor directory: %v", err)
+            return fmt.Errorf("Failed to create tor directory: %v\n", err)
         }
         torrcPath = "/etc/tor/torrc"
     }
 
-    Notify(NOTIFY_TOR, fmt.Sprintf("Configuring torrc at %s", torrcPath))
+    backupPath := torrcPath + ".bak_afr"
+    if configAlreadyConfigured(backupPath) {
+        fmt.Printf("%s[+] Torrc already configured, skipping%s\n", bcolors.BrightCyan, bcolors.Endc)
+        return nil
+    }
+
+    fmt.Printf("%s[+] Configuring torrc at %s%s\n", bcolors.BrightMagenta, torrcPath, bcolors.Endc)
 
     if _, err := os.Stat(torrcPath); err == nil {
-        if err := exec.Command("cp", torrcPath, torrcPath+".bak_torsocks").Run(); err != nil {
-            return fmt.Errorf("failed to create backup: %v", err)
+        if err := exec.Command("sudo", "cp", torrcPath, backupPath).Run(); err != nil {
+            return fmt.Errorf("Failed to create backup: %v\n", err)
         }
     }
 
-    content := `# Generated by africana-framework. Delete at your own risk!
-VirtualAddrNetwork 10.192.0.0/10
-AutomapHostsOnResolve 1
-CookieAuthentication 1
-TransPort 9040
-SocksPort 9050
-DNSPort 5353
-`
-
-    if err := os.WriteFile(torrcPath, []byte(content), 0644); err != nil {
-        return fmt.Errorf("failed to write torrc: %v", err)
+    filesToReplacements := map[string]map[string]string{
+        torrcPath: {
+            "#PublishServerDescriptor 0": "#PublishServerDescriptor 0\n\nVirtualAddrNetwork 10.192.0.0/10\nAutomapHostsOnResolve 1\nTransPort 9040\nDNSPort 5353\nCookieAuthentication 1\nSocksPort 9050",
+        },
     }
-
-    Notify(NOTIFY_TOR, "Torrc configured ...")
+    utils.Editors(filesToReplacements)
+    fmt.Printf("%s[+] Torrc configured ...%s\n", bcolors.BrightMagenta, bcolors.Endc)
     return nil
 }
 
 func ConfigureResolv() error {
     resolvContent := `# Generated by africana-framework - DNS forced through Tor
-nameserver 127.0.0.1    # Local DNS (dnsmasq/Tor)
-nameserver 127.0.0.53   # systemd-resolved (fallback)
-options rotate
+nameserver 127.0.0.1
 options timeout:1
 options attempts:2
 `
+
+    backupPath := "/etc/resolv.conf.bak_afr"
+    if configAlreadyConfigured(backupPath) {
+        fmt.Printf("%s[+] Resolv.conf already configured for Tor DNS%s\n", bcolors.BrightCyan, bcolors.Endc)
+        return nil
+    }
+
     content, err := os.ReadFile("/etc/resolv.conf")
     if err != nil {
         return CreateResolvConf()
     }
 
     if strings.Contains(string(content), "DNS forced through Tor") {
-        Notify(NOTIFY_DNS, "Resolv.conf already configured for Tor DNS")
+        fmt.Printf("%s[+] Resolv.conf already configured for Tor DNS%s\n", bcolors.BrightCyan, bcolors.Endc)
         return nil
     }
 
-    Notify(NOTIFY_DNS, "Configuring resolv.conf to force DNS through Tor")
-    if err := exec.Command("cp", "/etc/resolv.conf", "/etc/resolv.conf.backup_torsocks").Run(); err != nil {
-        Notify(NOTIFY_WARNING, fmt.Sprintf("Failed to create backup: %v", err))
+    fmt.Printf("%s[+] Configuring resolv.conf to force DNS through Tor%s\n", bcolors.BrightCyan, bcolors.Endc)
+
+    if err := exec.Command("sudo", "cp", "/etc/resolv.conf", backupPath).Run(); err != nil {
+        fmt.Printf("%s[!] Failed to create backup: %v%s\n", bcolors.BrightYellow, err, bcolors.Endc)
     }
 
+    exec.Command("sudo", "chattr", "-i", "/etc/resolv.conf").Run()
     if err := os.WriteFile("/etc/resolv.conf", []byte(resolvContent), 0644); err != nil {
-        return fmt.Errorf("failed to write resolv.conf: %v", err)
+        return fmt.Errorf("Failed to write resolv.conf: %v\n", err)
     }
 
-    if _, err := os.Stat("/run/systemd/resolve/resolv.conf"); err == nil {
-        exec.Command("sudo", "systemctl", "restart", "systemd-resolved").Run()
-        Notify(NOTIFY_DNS, "Restarted systemd-resolved")
-    }
-
-    Notify(NOTIFY_SUCCESS, "Resolv.conf configured to use Tor DNS")
+    fmt.Printf("%s[+] Resolv.conf configured to use Tor DNS%s\n", bcolors.BrightGreen, bcolors.Endc)
     return nil
 }
 
 func CreateResolvConf() error {
-    Notify(NOTIFY_CONFIG, "Missing resolv.conf. Creating default...")
+    fmt.Printf("%s[+] Missing resolv.conf. Creating default ...%s\n", bcolors.BrightWhite, bcolors.Endc)
 
-    content := `# Generated by africana-framework. Delete at your own risk!
-nameserver 127.0.0.1    # Local DNS (dnsmasq/Tor)
-nameserver 1.1.1.1      # Cloudflare DNS
-nameserver 1.0.0.1      # Cloudflare DNS
-nameserver 8.8.8.8      # Google DNS
-nameserver 8.8.4.4      # Google DNS
-options rotate          # Rotate between nameservers
-options timeout:1       # 1 second timeout
-options attempts:2      # 2 attempts per nameserver
+    content := `# Generated by africana-framework - DNS forced through Tor
+nameserver 127.0.0.1
+options timeout:1
+options attempts:2
 `
     if err := os.MkdirAll("/etc", 0755); err != nil {
-        return fmt.Errorf("failed to create /etc directory: %v", err)
+        return fmt.Errorf("Failed to create /etc directory: %v\n", err)
     }
 
+    exec.Command("sudo", "chattr", "-i", "/etc/resolv.conf").Run()
     if err := os.WriteFile("/etc/resolv.conf", []byte(content), 0644); err != nil {
-        return fmt.Errorf("failed to create resolv.conf: %v", err)
+        return fmt.Errorf("Failed to create resolv.conf: %v\n", err)
     }
+    exec.Command("sudo", "chattr", "+i", "/etc/resolv.conf").Run()
 
-    Notify(NOTIFY_SUCCESS, "resolv.conf created ...")
+    fmt.Printf("%s[+] resolv.conf created ...%s\n", bcolors.BrightGreen, bcolors.Endc)
     return nil
 }
 
 func StartTorServices() error {
-    Notify(NOTIFY_TOR, "Starting Tor services...")
-    
-    activeInterface := getActiveInterface()
-    Notify(NOTIFY_INFO, fmt.Sprintf("Active interface detected: %s", activeInterface))
+    fmt.Printf("%s[+] Starting Tor services ...%s\n", bcolors.BrightMagenta, bcolors.Endc)
+
+    activeInterface := utils.InterFace()
+    fmt.Printf("%s[+] Active interface detected: %s%s\n", bcolors.BrightBlue, activeInterface, bcolors.Endc)
 
     macchangerInstalled := true
     if err := utils.LocateTool("macchanger"); err != nil {
         macchangerInstalled = false
-        Notify(NOTIFY_WARNING, "macchanger not found, skipping MAC address randomization")
+        fmt.Printf("%s[!] macchanger not found, skipping MAC address randomization%s\n", bcolors.BrightYellow, bcolors.Endc)
     }
-    
+
     services := []string{
+        torUnit(),
         "dnsmasq.service",
-        "tor@default.service",
         "privoxy.service",
         "squid.service",
     }
 
     if macchangerInstalled {
         macService := fmt.Sprintf("changemac@%s.service", activeInterface)
-        if _, err := os.Stat("/etc/systemd/system/changemac@.service"); err == nil {
-            services = append(services, macService)
+        if serviceExists(macService) {
+            services = append([]string{macService}, services...)
         } else {
-            Notify(NOTIFY_WARNING, "macchanger service not configured, skipping")
+            fmt.Printf("%s[!] %s not registered with systemd, skipping%s\n", bcolors.BrightYellow, macService, bcolors.Endc)
         }
     }
 
     for _, service := range services {
-        if err := exec.Command("sudo", "systemctl", "stop", service).Run(); err != nil {
-            if !strings.Contains(err.Error(), "not-found") {
-                Notify(NOTIFY_WARNING, fmt.Sprintf("Failed to stop %s: %v", service, err))
-            }
-        }
+        exec.Command("sudo", "systemctl", "stop", service).Run()
         time.Sleep(100 * time.Millisecond)
     }
+
     for _, service := range services {
-        cmd := exec.Command("systemctl", "list-unit-files", service)
-        output, _ := cmd.Output()
-        if !strings.Contains(string(output), service) {
-            Notify(NOTIFY_WARNING, fmt.Sprintf("Service %s not found, skipping", service))
+        if !serviceExists(service) {
+            fmt.Printf("%s[!] Service %s not found, skipping%s\n", bcolors.BrightYellow, service, bcolors.Endc)
             continue
         }
 
-        cmd = exec.Command("sudo", "systemctl", "restart", service)
-        if err := cmd.Run(); err != nil {
+        if err := exec.Command("sudo", "systemctl", "restart", service).Run(); err != nil {
             if strings.Contains(service, "changemac") {
-                Notify(NOTIFY_WARNING, fmt.Sprintf("MAC changer service failed (non-critical): %v", err))
+                fmt.Printf("%s[!] MAC changer service failed (non-critical): %v%s\n", bcolors.BrightYellow, err, bcolors.Endc)
                 continue
             }
-            return fmt.Errorf("failed to start %s: %v", service, err)
+            return fmt.Errorf("Failed to start %s: %v", service, err)
         }
 
         if !strings.Contains(service, "changemac") {
             if err := waitForService(service, 10); err != nil {
-                return fmt.Errorf("%s%s[!] %sService %s failed to start ...\n", 
-                    bcolors.Bold, bcolors.Red, bcolors.Endc, service)
+                return fmt.Errorf("service %s Failed to start", service)
             }
         }
         time.Sleep(500 * time.Millisecond)
     }
-    
-    Notify(NOTIFY_TOR, "Waiting for Tor to fully initialize (10 seconds)...")
+
+    fmt.Printf("%s[+] Waiting for Tor to fully initialize (10 seconds) ...%s\n", bcolors.BrightMagenta, bcolors.Endc)
     time.Sleep(10 * time.Second)
-    
+
     if !isTorRunning() {
         return fmt.Errorf("Tor is not running properly after startup")
     }
-    
-    Notify(NOTIFY_SUCCESS, "Tor services Up and running...")
+
+    fmt.Printf("%s[+] Tor services Up and running ...%s\n", bcolors.BrightGreen, bcolors.Endc)
     return nil
 }
 
 func CheckServiceStatus() error {
-    activeInterface := getActiveInterface()
-    
+    activeInterface := utils.InterFace()
+
     services := []string{
         "dnsmasq.service",
         "squid.service",
         "privoxy.service",
-        "tor@default.service",
+        torUnit(),
         fmt.Sprintf("changemac@%s.service", activeInterface),
     }
 
-    Notify(NOTIFY_INFO, "Checking service status...")
+    fmt.Printf("\n%s%s[*] %sChecking service status ...\n", bcolors.Bold, bcolors.BrightBlue, bcolors.Endc)
 
     var failedServices []string
     for _, service := range services {
@@ -1426,57 +1126,80 @@ func CheckServiceStatus() error {
         status := strings.TrimSpace(string(output))
 
         if status == "active" {
-            NotifyStatus(NOTIFY_INFO, fmt.Sprintf("%s is running ...", service), true)
+            fmt.Printf("    - %s%s%s is running ...\n", bcolors.Green, service, bcolors.Endc)
         } else {
-            NotifyStatus(NOTIFY_ERROR, fmt.Sprintf("%s is not running ...", service), false)
+            fmt.Printf("    - %s%s%s is not running ...\n", bcolors.Red, service, bcolors.Endc)
             failedServices = append(failedServices, service)
         }
     }
+    fmt.Printf("%s%s[*] %sDone ...\n\n", bcolors.Bold, bcolors.BrightBlue, bcolors.Endc)
 
     if len(failedServices) > 0 {
-        return fmt.Errorf("Following services are not running: %s ...", strings.Join(failedServices, ", "))
+        return fmt.Errorf("following services are not running: %s", strings.Join(failedServices, ", "))
     }
     return nil
 }
 
 func ConfigFirewall() error {
-    Notify(NOTIFY_FW, "Backing up Iptables")
+    fmt.Printf("%s[+] Backing up Iptables%s\n", bcolors.BrightRed, bcolors.Endc)
 
     FirewallOff, FirewallOn := CheckDefaultRules()
     if FirewallOn != "" {
-        return fmt.Errorf("%s\nCan't execute %siptables-save%s. See the reason below.\n%s%s%s", 
+        return fmt.Errorf("%s\nCan't execute %siptables-save%s. See the reason below.\n%s%s%s",
             bcolors.BrightRed, bcolors.BrightBlue, bcolors.Endc, bcolors.BrightRed, FirewallOn, bcolors.Endc)
     }
 
     if strings.TrimSpace(FirewallOff) == "0" {
-        Notify(NOTIFY_FW, "Default rules are configured, skipping backup")
+        fmt.Printf("%s[+] Default rules are configured, skipping backup%s\n", bcolors.BrightRed, bcolors.Endc)
     } else {
-        Notify(NOTIFY_FW, "Saving default firewall rules...")
-
+        fmt.Printf("%s[+] Saving default firewall rules ...%s\n", bcolors.BrightRed, bcolors.Endc)
         cmd := exec.Command("bash", "-c", "sudo iptables-save > /etc/iptables_rules_torsocks.bak")
         if err := cmd.Run(); err != nil {
-            return fmt.Errorf("%s%s[!] %sFailed to save iptables rules: %v%s", 
-                bcolors.Bold, bcolors.BrightRed, bcolors.Endc, err, bcolors.Endc)
+            return fmt.Errorf("Failed to save iptables rules: %v\n", err)
         }
-
-        Notify(NOTIFY_SUCCESS, "Done saving firewall rules")
+        fmt.Printf("%s[+] Done saving firewall rules%s\n", bcolors.BrightGreen, bcolors.Endc)
     }
 
-    Notify(NOTIFY_FW, "Setting up firewall rules...")
+    if err := SetTorIptablesRules(); err != nil {
+        return err
+    }
 
-    Notify(NOTIFY_SUCCESS, "Done setting up firewall rules")
+    return nil
+}
+
+func DisableIPv6() error {
+    if _, err := os.Stat("/proc/sys/net/ipv6"); err != nil {
+        fmt.Printf("%s[+] IPv6 not present, nothing to disable%s\n", bcolors.BrightRed, bcolors.Endc)
+        return nil
+    }
+
+    cmd := exec.Command("bash", "-c",
+        "sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 && "+
+            "sudo sysctl -w net.ipv6.conf.default.disable_ipv6=1 && "+
+            "sudo sysctl -w net.ipv6.conf.lo.disable_ipv6=1")
+    if err := cmd.Run(); err != nil {
+        return fmt.Errorf("Failed to disable IPv6: %v\n", err)
+    }
+
+    sysctlConf := "/etc/sysctl.d/99-africana-disable-ipv6.conf"
+    content := "net.ipv6.conf.all.disable_ipv6=1\nnet.ipv6.conf.default.disable_ipv6=1\nnet.ipv6.conf.lo.disable_ipv6=1\n"
+    if err := os.WriteFile(sysctlConf, []byte(content), 0644); err != nil {
+        fmt.Printf("%s%s[!] %sCould not persist IPv6 disable: %s%v%s ...\n", bcolors.Bold, bcolors.Red, bcolors.Endc, bcolors.Red, err, bcolors.Endc)
+    }
+
+    fmt.Printf("%s[+] IPv6 disabled (leak path closed)%s\n", bcolors.BrightGreen, bcolors.Endc)
     return nil
 }
 
 func SetTorIptablesRules() error {
     torUID := getTorUserID()
     dnsmasqUID := getDNSUserID()
-    
+
     transPort := "9040"
     dnsPort := "5353"
     virtAddr := "10.192.0.0/10"
 
-    Notify(NOTIFY_FW, "Setting up Tor iptables rules...")
+    fmt.Printf("%s%s[+] %sSetting up Tor iptables rules ...", bcolors.Bold, bcolors.Green, bcolors.Endc)
 
     commands := []string{
         "iptables -P INPUT ACCEPT",
@@ -1492,17 +1215,16 @@ func SetTorIptablesRules() error {
         "iptables -t raw -F",
         "iptables -t raw -X",
 
-        fmt.Sprintf("iptables -t nat -A OUTPUT -m owner --uid-owner %s -j RETURN", torUID),
         fmt.Sprintf("iptables -A OUTPUT -m owner --uid-owner %s -j ACCEPT", torUID),
-
+        fmt.Sprintf("iptables -t nat -A OUTPUT -m owner --uid-owner %s -j RETURN", torUID),
         fmt.Sprintf("iptables -A OUTPUT -p udp --dport 53 -m owner --uid-owner %s -j ACCEPT", dnsmasqUID),
         fmt.Sprintf("iptables -A OUTPUT -p tcp --dport 53 -m owner --uid-owner %s -j ACCEPT", dnsmasqUID),
+        fmt.Sprintf("iptables -t nat -A OUTPUT -m owner --uid-owner %s -j RETURN", dnsmasqUID),
 
         "iptables -A INPUT -i lo -j ACCEPT",
         "iptables -A OUTPUT -o lo -j ACCEPT",
         "iptables -A FORWARD -i lo -j ACCEPT",
         "iptables -A FORWARD -o lo -j ACCEPT",
-
         "iptables -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT",
         "iptables -A OUTPUT -m state --state ESTABLISHED,RELATED -j ACCEPT",
         "iptables -A FORWARD -m state --state ESTABLISHED,RELATED -j ACCEPT",
@@ -1512,11 +1234,8 @@ func SetTorIptablesRules() error {
         "iptables -t nat -A OUTPUT -p tcp --dport 9051 -j RETURN",
         "iptables -t nat -A OUTPUT -p tcp --dport 5353 -j RETURN",
         "iptables -t nat -A OUTPUT -p udp --dport 5353 -j RETURN",
-
-        fmt.Sprintf("iptables -A OUTPUT -p tcp -m owner --uid-owner %s -j ACCEPT", torUID),
-
-        fmt.Sprintf("iptables -A OUTPUT -p udp --dport 53 -m owner --uid-owner %s -j ACCEPT", torUID),
-        fmt.Sprintf("iptables -A OUTPUT -p tcp --dport 53 -m owner --uid-owner %s -j ACCEPT", torUID),
+        "iptables -t nat -A OUTPUT -p tcp --dport 8118 -j RETURN",
+        "iptables -t nat -A OUTPUT -p tcp --dport 3128 -j RETURN",
 
         "iptables -t nat -A OUTPUT -d 127.0.0.0/8 -j RETURN",
         "iptables -t nat -A OUTPUT -d 10.0.0.0/8 -j RETURN",
@@ -1529,87 +1248,31 @@ func SetTorIptablesRules() error {
 
         "iptables -t nat -A OUTPUT -p udp --dport 53 -j REDIRECT --to-ports " + dnsPort,
         "iptables -t nat -A OUTPUT -p tcp --dport 53 -j REDIRECT --to-ports " + dnsPort,
-
         "iptables -t nat -A OUTPUT -p tcp --syn -j REDIRECT --to-ports " + transPort,
-
-        "iptables -A OUTPUT -p udp -j ACCEPT",
-        "iptables -A INPUT -p udp -j ACCEPT",
-
-        "iptables -A OUTPUT -p icmp -j ACCEPT",
-        "iptables -A INPUT -p icmp -j ACCEPT",
-
-        "iptables -A OUTPUT -m state --state INVALID -j DROP",
-        "iptables -A FORWARD -m state --state INVALID -j DROP",
-
-        "iptables -A INPUT -p udp --sport 53 -j ACCEPT",
-        "iptables -A INPUT -p tcp --sport 53 -j ACCEPT",
 
         "iptables -A OUTPUT -p tcp --dport 443 -j ACCEPT",
         "iptables -A OUTPUT -p tcp --dport 80 -j ACCEPT",
         "iptables -A OUTPUT -p tcp --dport 9030 -j ACCEPT",
         "iptables -A OUTPUT -p tcp --dport 9001 -j ACCEPT",
         "iptables -A OUTPUT -p tcp --dport 9040 -j ACCEPT",
+        "iptables -A OUTPUT -p tcp --dport 9050 -j ACCEPT",
+        "iptables -A OUTPUT -p tcp --dport 9051 -j ACCEPT",
+        "iptables -A OUTPUT -p tcp --dport 8118 -j ACCEPT",
+        "iptables -A OUTPUT -p tcp --dport 3128 -j ACCEPT",
+        "iptables -A OUTPUT -p tcp --dport 5353 -j ACCEPT",
+        "iptables -A OUTPUT -p udp --dport 5353 -j ACCEPT",
+
+        "iptables -A INPUT -p udp --sport 53 -j ACCEPT",
+        "iptables -A INPUT -p tcp --sport 53 -j ACCEPT",
+        "iptables -A OUTPUT -p icmp -j ACCEPT",
+        "iptables -A INPUT -p icmp -j ACCEPT",
+
+        "iptables -A OUTPUT -m state --state INVALID -j DROP",
+        "iptables -A FORWARD -m state --state INVALID -j DROP",
 
         "iptables -P INPUT DROP",
         "iptables -P FORWARD DROP",
         "iptables -P OUTPUT DROP",
-    }
-
-    if _, err := os.Stat("/proc/net/if_inet6"); err == nil {
-        Notify(NOTIFY_FW, "IPv6 detected, adding IPv6 rules")
-        
-        ipv6Commands := []string{
-            "ip6tables -P INPUT ACCEPT",
-            "ip6tables -P FORWARD ACCEPT",
-            "ip6tables -P OUTPUT ACCEPT",
-            "ip6tables -F",
-            "ip6tables -X",
-            "ip6tables -t nat -F",
-            "ip6tables -t nat -X",
-
-            fmt.Sprintf("ip6tables -A OUTPUT -m owner --uid-owner %s -j ACCEPT", torUID),
-
-            fmt.Sprintf("ip6tables -A OUTPUT -p udp --dport 53 -m owner --uid-owner %s -j ACCEPT", dnsmasqUID),
-            fmt.Sprintf("ip6tables -A OUTPUT -p tcp --dport 53 -m owner --uid-owner %s -j ACCEPT", dnsmasqUID),
-
-            "ip6tables -A INPUT -i lo -j ACCEPT",
-            "ip6tables -A OUTPUT -o lo -j ACCEPT",
-
-            "ip6tables -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT",
-            "ip6tables -A OUTPUT -m state --state ESTABLISHED,RELATED -j ACCEPT",
-
-            fmt.Sprintf("ip6tables -t nat -A OUTPUT -p tcp --dport %s -j RETURN", transPort),
-            "ip6tables -t nat -A OUTPUT -p tcp --dport 9050 -j RETURN",
-            "ip6tables -t nat -A OUTPUT -p tcp --dport 9051 -j RETURN",
-            "ip6tables -t nat -A OUTPUT -p udp --dport 5353 -j RETURN",
-
-            "ip6tables -t nat -A OUTPUT -d ::1/128 -j RETURN",
-            "ip6tables -t nat -A OUTPUT -d fe80::/64 -j RETURN",
-            "ip6tables -t nat -A OUTPUT -d fc00::/7 -j RETURN",
-            "ip6tables -t nat -A OUTPUT -d ff00::/8 -j RETURN",
-
-            "ip6tables -t nat -A OUTPUT -p udp --dport 53 -j REDIRECT --to-ports " + dnsPort,
-            "ip6tables -t nat -A OUTPUT -p tcp --dport 53 -j REDIRECT --to-ports " + dnsPort,
-
-            "ip6tables -t nat -A OUTPUT -p tcp --syn -j REDIRECT --to-ports " + transPort,
-
-            "ip6tables -A OUTPUT -p udp -j ACCEPT",
-            "ip6tables -A INPUT -p udp -j ACCEPT",
-
-            "ip6tables -A OUTPUT -p icmpv6 -j ACCEPT",
-            "ip6tables -A INPUT -p icmpv6 -j ACCEPT",
-
-            "ip6tables -A INPUT -m state --state INVALID -j DROP",
-            "ip6tables -A OUTPUT -m state --state INVALID -j DROP",
-
-            "ip6tables -A INPUT -p udp --sport 53 -j ACCEPT",
-            "ip6tables -A INPUT -p tcp --sport 53 -j ACCEPT",
-
-            "ip6tables -P INPUT DROP",
-            "ip6tables -P FORWARD DROP",
-            "ip6tables -P OUTPUT DROP",
-        }
-        commands = append(commands, ipv6Commands...)
     }
 
     var lastError error
@@ -1620,47 +1283,43 @@ func SetTorIptablesRules() error {
         if strings.TrimSpace(cmdStr) == "" {
             continue
         }
-        
-        cmd := exec.Command("bash", "-c", "sudo " + cmdStr)
+
+        cmd := exec.Command("bash", "-c", "sudo "+cmdStr)
         output, err := cmd.CombinedOutput()
         if err != nil {
-            if !strings.Contains(string(output), "No chain/target/match") && 
-               !strings.Contains(string(output), "Bad rule") &&
-               !strings.Contains(string(output), "No such file") &&
-               !strings.Contains(string(output), "Protocol not supported") &&
-               !strings.Contains(string(output), "No such process") {
-                Notify(NOTIFY_ERROR, fmt.Sprintf("Failed command %d/%d: %s", i+1, totalCommands, cmdStr))
+            if !strings.Contains(string(output), "No chain/target/match") &&
+                !strings.Contains(string(output), "Bad rule") &&
+                !strings.Contains(string(output), "No such file") &&
+                !strings.Contains(string(output), "Protocol not supported") &&
+                !strings.Contains(string(output), "No such process") {
+                fmt.Printf("%s[!] Failed command %d/%d: %s%s\n", bcolors.BrightRed, i+1, totalCommands, cmdStr, bcolors.Endc)
                 if string(output) != "" {
-                    fmt.Printf("%sOutput: %s%s\n", bcolors.Yellow, string(output), bcolors.Endc)
+                    fmt.Printf("%sOutput: %s%s\n", bcolors.BrightYellow, string(output), bcolors.Endc)
                 }
                 lastError = err
             }
         } else {
             successCount++
         }
-        
+
         if i%10 == 0 {
-            NotifyProgress(NOTIFY_FW, "Configuring iptables rules", i, totalCommands)
+            fmt.Printf("\n%s[+] Configuring iptables rules ... (%d/%d)%s", bcolors.BrightRed, i, totalCommands, bcolors.Endc)
         }
         time.Sleep(30 * time.Millisecond)
     }
 
-    fmt.Printf("\n")
-    Notify(NOTIFY_INFO, fmt.Sprintf("Completed: %d/%d commands executed successfully", successCount, totalCommands))
+    fmt.Printf("\n%s[+] Completed: %d/%d commands executed ...%s\n", bcolors.BrightBlue, successCount, totalCommands, bcolors.Endc)
 
     if lastError != nil {
         return fmt.Errorf("some iptables commands failed during Tor setup")
     }
 
-    successMsg := `
-    ALL TRAFFIC IS NOW FORCED THROUGH TOR!
-    TCP  ✅ Redirected through Tor
-    UDP  ✅ Allowed (Tor doesn't support UDP)
-    DNS  ✅ Redirected through Tor
-    ICMP ✅ Allowed for testing
-    IPv6 ✅ Protected against leaks`
-
-    fmt.Printf("%s%s%s\n", bcolors.Green, successMsg, bcolors.Endc)
+    fmt.Printf("\n%s%s[*] %sAll traffic is now forced through tor!", bcolors.Bold, bcolors.Green, bcolors.Endc)
+    fmt.Printf("%s%s\n", bcolors.Green, `
+    TCP   Redirected through Tor
+    DNS   Redirected through Tor
+    IPv6  Disabled (no leak path)
+    ICMP  Allowed for testing%s`, bcolors.Endc)
 
     return nil
 }
@@ -1669,39 +1328,33 @@ func verifyIptablesRules() error {
     cmd := exec.Command("iptables", "-t", "nat", "-L", "OUTPUT", "-n")
     output, err := cmd.Output()
     if err != nil {
-        return fmt.Errorf("failed to verify NAT rules: %v", err)
+        return fmt.Errorf("Failed to verify NAT rules: %v\n", err)
     }
-    
+
     if !strings.Contains(string(output), "REDIRECT") {
         return fmt.Errorf("REDIRECT rules not found in iptables")
     }
-
     if !strings.Contains(string(output), "9040") {
         return fmt.Errorf("Tor TransPort (9040) not found in rules")
     }
-
     if !strings.Contains(string(output), "5353") {
         return fmt.Errorf("DNS redirect (5353) not found in rules")
     }
-    
     return nil
 }
 
 func getNonLoopbackInterfaces() []string {
     var interfaces []string
-    
     files, err := os.ReadDir("/sys/class/net")
     if err != nil {
         return []string{"eth0", "wlan0"}
     }
-    
     for _, file := range files {
         iface := file.Name()
         if iface != "lo" {
             interfaces = append(interfaces, iface)
         }
     }
-    
     return interfaces
 }
 
@@ -1709,9 +1362,9 @@ func saveFirewallRules() error {
     backupFile := "/etc/iptables_rules_original_" + time.Now().Format("2006-01-02_15-04-05") + ".bak"
     cmd := exec.Command("bash", "-c", "sudo iptables-save > "+backupFile)
     if err := cmd.Run(); err != nil {
-        return fmt.Errorf("failed to save iptables rules: %v", err)
+        return fmt.Errorf("Failed to save iptables rules: %v\n", err)
     }
-    Notify(NOTIFY_SUCCESS, fmt.Sprintf("Firewall rules saved to: %s", backupFile))
+    fmt.Printf("%s[+] Firewall rules saved to: %s%s\n", bcolors.BrightGreen, backupFile, bcolors.Endc)
     return nil
 }
 
@@ -1731,23 +1384,23 @@ func RestoreIptablesDefault() error {
         "iptables -t raw -X",
     }
 
-    Notify(NOTIFY_FW, "Restoring default iptables rules...")
-    
+    fmt.Printf("%s[+] Restoring default iptables rules ...%s\n", bcolors.BrightRed, bcolors.Endc)
+
     var lastError error
     for _, cmdStr := range commands {
-        cmd := exec.Command("bash", "-c", "sudo " + cmdStr)
+        cmd := exec.Command("bash", "-c", "sudo "+cmdStr)
         if err := cmd.Run(); err != nil {
-            Notify(NOTIFY_ERROR, fmt.Sprintf("Failed: %s", cmdStr))
+            fmt.Printf("%s[!] Failed: %s%s\n", bcolors.BrightRed, cmdStr, bcolors.Endc)
             lastError = err
         }
         time.Sleep(50 * time.Millisecond)
     }
-    
+
     if lastError != nil {
-        return fmt.Errorf("failed to restore default rules")
+        return fmt.Errorf("Failed to restore default rules")
     }
-    
-    Notify(NOTIFY_SUCCESS, "Default iptables rules restored")
+
+    fmt.Printf("%s[+] Default iptables rules restored%s\n", bcolors.BrightGreen, bcolors.Endc)
     return nil
 }
 
@@ -1763,12 +1416,11 @@ func CheckDefaultRules() (string, string) {
 func ResetToDefault(overridePass bool, resetAsChildFunc bool) error {
     if !overridePass {
         if err := saveFirewallRules(); err != nil {
-            Notify(NOTIFY_WARNING, fmt.Sprintf("Could not save rules: %v", err))
+            fmt.Printf("%s[!] Could not save rules: %v%s\n", bcolors.BrightYellow, err, bcolors.Endc)
         }
-        
-        fmt.Printf("%s\nThis will overwrite all of your existing rules %sY(do it)%s/%sN(exit)%s: ", 
-            bcolors.Colors(), bcolors.Green, bcolors.Endc, bcolors.BrightRed, bcolors.Endc)
-        
+
+        fmt.Printf("%s\nThis will overwrite all of your existing rules %sY(do it)%s/%sN(exit)%s: ", bcolors.Colors(), bcolors.Green, bcolors.Endc, bcolors.BrightRed, bcolors.Endc)
+
         var resetConsent string
         fmt.Scanln(&resetConsent)
 
@@ -1781,41 +1433,35 @@ func ResetToDefault(overridePass bool, resetAsChildFunc bool) error {
     }
 
     if err := RestoreIptablesDefault(); err != nil {
-        Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to restore iptables: %v", err))
+        fmt.Printf("%s[!] Failed to restore iptables: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
         commands := []string{
-            "iptables -F",
-            "iptables -X",
-            "iptables -t nat -F",
-            "iptables -t nat -X",
-            "iptables -t mangle -F",
-            "iptables -t mangle -X",
-            "iptables -t raw -F",
-            "iptables -t raw -X",
+            "iptables -F", "iptables -X",
+            "iptables -t nat -F", "iptables -t nat -X",
+            "iptables -t mangle -F", "iptables -t mangle -X",
+            "iptables -t raw -F", "iptables -t raw -X",
             "iptables -P INPUT ACCEPT",
             "iptables -P OUTPUT ACCEPT",
             "iptables -P FORWARD ACCEPT",
         }
-
         for _, cmdStr := range commands {
-            cmd := exec.Command("bash", "-c", "sudo " + cmdStr)
+            cmd := exec.Command("bash", "-c", "sudo "+cmdStr)
             if err := cmd.Run(); err != nil {
-                Notify(NOTIFY_ERROR, fmt.Sprintf("Failed: %s", cmdStr))
+                fmt.Printf("%s[!] Failed: %s%s\n", bcolors.BrightRed, cmdStr, bcolors.Endc)
             }
             time.Sleep(50 * time.Millisecond)
         }
     }
 
     if !resetAsChildFunc {
-        Notify(NOTIFY_SUCCESS, "Successfully reset Iptables to default")
+        fmt.Printf("%s[+] Iptables reset to default ...%s\n", bcolors.BrightGreen, bcolors.Endc)
     }
-
     return nil
 }
 
 func StopServices() error {
-    activeInterface := getActiveInterface()
-    Notify(NOTIFY_INFO, fmt.Sprintf("Killing: macchanger, dnsmasq, privoxy, squid, tor"))
-    
+    activeInterface := utils.InterFace()
+    fmt.Printf("%s[+] Killing: macchanger, dnsmasq, privoxy, squid, tor%s\n", bcolors.BrightBlue, bcolors.Endc)
+
     services := []string{
         fmt.Sprintf("changemac@%s.service", activeInterface),
         "dnsmasq.service",
@@ -1830,7 +1476,7 @@ func StopServices() error {
     for _, service := range services {
         cmd := exec.Command("systemctl", "stop", service)
         if err := cmd.Run(); err != nil {
-            Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to stop %s: %v", service, err))
+            fmt.Printf("%s[!] Failed to stop %s: %v%s\n", bcolors.BrightRed, service, err, bcolors.Endc)
             failedServices = append(failedServices, service)
         } else {
             stoppedServices = append(stoppedServices, service)
@@ -1839,61 +1485,19 @@ func StopServices() error {
     }
 
     if len(stoppedServices) > 0 {
-        Notify(NOTIFY_SUCCESS, fmt.Sprintf("Stopped: %s", strings.Join(stoppedServices, ", ")))
+        fmt.Printf("%s%s[+] %sStopped: %s%s%s\n\n", bcolors.Bold, bcolors.BrightGreen, bcolors.Endc, bcolors.Cyan, strings.Join(stoppedServices, " , "), bcolors.Endc)
     }
-
     if len(failedServices) > 0 {
-        Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to stop: %s", strings.Join(failedServices, ", ")))
-    }
-
-    if len(failedServices) > 0 {
-        return fmt.Errorf("failed to stop %d services", len(failedServices))
+        fmt.Printf("%s[!] Failed to stop: %s%s\n", bcolors.BrightRed, strings.Join(failedServices, ", "), bcolors.Endc)
+        return fmt.Errorf("Failed to stop %d services", len(failedServices))
     }
     return nil
-}
-
-func CheckIP() {
-    Notify(NOTIFY_NET, "Getting your public IP address...")
-    Notify(NOTIFY_NET, "Getting your system geolocation...")
-    
-    ip := getPublicIP()
-    if ip == "" {
-        Notify(NOTIFY_ERROR, "Could not retrieve public IP address.")
-        return
-    }
-
-    getIPGeolocation(ip)
-}
-
-func getPublicIP() string {
-    for _, url := range IpServices {
-        resp, err := http.Get(url)
-        if err != nil {
-            continue
-        }
-        defer resp.Body.Close()
-
-        if resp.StatusCode != http.StatusOK {
-            continue
-        }
-
-        body, err := io.ReadAll(resp.Body)
-        if err != nil {
-            continue
-        }
-        ip := strings.TrimSpace(string(body))
-
-        if isValidIP(ip) {
-            return ip
-        }
-    }
-    return ""
 }
 
 func getIPGeolocation(ip string) {
     info, err := getIPInfo(ip)
     if err != nil {
-        Notify(NOTIFY_ERROR, "Could not retrieve geolocation data")
+        fmt.Printf("%s[!] Could not retrieve geolocation data%s\n", bcolors.BrightRed, bcolors.Endc)
         return
     }
 
@@ -1927,7 +1531,23 @@ func getIPGeolocation(ip string) {
     "response_time": "%s%s%s"
   }
 }
-%s`, bcolors.Endc, bcolors.Cyan, info.IP, bcolors.Endc, bcolors.Cyan, info.Continent, bcolors.Endc, bcolors.Cyan, info.Country, bcolors.Endc, bcolors.Cyan, info.Region, bcolors.Endc, bcolors.Cyan, info.City, bcolors.Endc, bcolors.Cyan, info.Latitude, bcolors.Endc, bcolors.Cyan, info.Longitude, bcolors.Endc, bcolors.Cyan, info.ISP, bcolors.Endc, bcolors.Cyan, info.ISP, bcolors.Endc, bcolors.Cyan, now.Unix(), bcolors.Endc, bcolors.Cyan, now.Format(time.RFC3339), bcolors.Endc, bcolors.Cyan, now.Format("Monday, January 2, 2006 at 3:04:05 PM"), bcolors.Endc, bcolors.Cyan, now.Format("MST"), bcolors.Endc, bcolors.Cyan, bcolors.Endc, bcolors.Cyan, responseTime.String(), bcolors.Endc, bcolors.Endc)
+%s`, bcolors.Endc,
+        bcolors.Cyan, info.IP, bcolors.Endc,
+        bcolors.Cyan, info.Continent, bcolors.Endc,
+        bcolors.Cyan, info.Country, bcolors.Endc,
+        bcolors.Cyan, info.Region, bcolors.Endc,
+        bcolors.Cyan, info.City, bcolors.Endc,
+        bcolors.Cyan, info.Latitude, bcolors.Endc,
+        bcolors.Cyan, info.Longitude, bcolors.Endc,
+        bcolors.Cyan, info.ISP, bcolors.Endc,
+        bcolors.Cyan, info.ISP, bcolors.Endc,
+        bcolors.Cyan, now.Unix(), bcolors.Endc,
+        bcolors.Cyan, now.Format(time.RFC3339), bcolors.Endc,
+        bcolors.Cyan, now.Format("Monday, January 2, 2006 at 3:04:05 PM"), bcolors.Endc,
+        bcolors.Cyan, now.Format("MST"), bcolors.Endc,
+        bcolors.Cyan, bcolors.Endc,
+        bcolors.Cyan, responseTime.String(), bcolors.Endc,
+        bcolors.Endc)
 }
 
 func getString(data map[string]interface{}, keys ...string) string {
@@ -1965,60 +1585,36 @@ func isValidIP(ip string) bool {
     return net.ParseIP(ip) != nil && !strings.Contains(ip, "<")
 }
 
-func SystemIP() (string, error) {
-    client := &http.Client{Timeout: 10 * time.Second}
-    for _, service := range IpServices {
-        fmt.Printf("%sTrying %s...%s\n", bcolors.BrightYellow, service, bcolors.Endc)
-        resp, err := client.Get(service)
-        if err == nil {
-            defer resp.Body.Close()
-            body, err := io.ReadAll(resp.Body)
-            if err == nil {
-                ip := strings.TrimSpace(string(body))
-                fmt.Printf("%sSuccess! Got IP: %s%s\n", bcolors.BrightGreen, ip, bcolors.Endc)
-                return ip, nil
-            }
-        }
-        fmt.Printf("%s%s failed: %v%s\n", bcolors.BrightRed, service, err, bcolors.Endc)
-    }
-    return "", fmt.Errorf("%sAll IP services failed%s", bcolors.BrightRed, bcolors.Endc)
-}
 
 func CheckIptables() string {
     cmd := exec.Command("iptables", "-t", "nat", "-L", "-n")
     output, err := cmd.CombinedOutput()
     if err != nil {
-        Notify(NOTIFY_ERROR, "Error while checking the iptables details...")
+        fmt.Printf("%s[!] Error while checking the iptables details ...%s\n", bcolors.BrightRed, bcolors.Endc)
     }
     return string(output)
 }
 
 func getIPInfo(ip string) (IPGeoInfo, error) {
     info := IPGeoInfo{IP: ip}
-
     for _, apiTemplate := range GeoAPIs {
         apiUrl := fmt.Sprintf(apiTemplate, ip)
-        
         resp, err := http.Get(apiUrl)
         if err != nil {
             continue
         }
         defer resp.Body.Close()
-
         if resp.StatusCode != http.StatusOK {
             continue
         }
-
         body, err := io.ReadAll(resp.Body)
         if err != nil {
             continue
         }
-
         var geoData map[string]interface{}
         if err := json.Unmarshal(body, &geoData); err != nil {
             continue
         }
-
         info.Country = getString(geoData, "country", "country_name", "countryName")
         info.Region = getString(geoData, "region", "regionName", "state_prov")
         info.City = getString(geoData, "city")
@@ -2026,32 +1622,29 @@ func getIPInfo(ip string) (IPGeoInfo, error) {
         info.Latitude = getFloat(geoData, "lat", "latitude")
         info.Longitude = getFloat(geoData, "lon", "longitude", "lng")
         info.Continent = getString(geoData, "continent", "continent_name", "continentName")
-
         if strings.Contains(info.ISP, "AS") {
             parts := strings.Split(info.ISP, " ")
             if len(parts) > 0 {
                 info.ASN = parts[0]
             }
         }
-        
         return info, nil
     }
-
     return info, fmt.Errorf("could not retrieve geolocation data")
 }
 
 func CheckLeakTest() (*DNSLeakTestResult, error) {
-    Notify(NOTIFY_DNS, "Testing DNS leaks...")
+    fmt.Printf("%s[+] Testing DNS leaks ...%s\n", bcolors.BrightCyan, bcolors.Endc)
 
     if err := FixDNSLeaks(); err != nil {
-        Notify(NOTIFY_WARNING, fmt.Sprintf("Auto-fix failed: %v", err))
+        fmt.Printf("%s[!] Auto-fix failed: %v%s\n", bcolors.BrightYellow, err, bcolors.Endc)
     }
 
-    Notify(NOTIFY_DNS, "Please be patient. Getting results...")
+    fmt.Printf("%s[+] Please be patient. Getting results ...%s\n", bcolors.BrightCyan, bcolors.Endc)
 
     result, err := TestDNSLeak()
     if err != nil {
-        return nil, fmt.Errorf("%s%s[!] %sDNS leak test failed: %v", bcolors.Bold, bcolors.Red, bcolors.Endc, err)
+        return nil, fmt.Errorf("DNS leak test failed: %v\n", err)
     }
 
     fmt.Printf("%s\n", result)
@@ -2059,32 +1652,26 @@ func CheckLeakTest() (*DNSLeakTestResult, error) {
     cleanJSON := stripColors(result)
     var leakResult DNSLeakTestResult
     if err := json.Unmarshal([]byte(cleanJSON), &leakResult); err != nil {
-        return nil, fmt.Errorf("%s%s[!] %sFailed to parse DNS leak results: %v", 
-            bcolors.Bold, bcolors.Red, bcolors.Endc, err)
+        return nil, fmt.Errorf("Failed to parse DNS leak results: %v\n", err)
     }
 
     if leakResult.LeakDetected {
-        Notify(NOTIFY_ERROR, fmt.Sprintf("DNS LEAK DETECTED! Found %d non-Tor DNS servers!", len(leakResult.DNSServers)))
-
+        fmt.Printf("%s[!] DNS LEAK DETECTED! Found %d non-Tor DNS servers!%s\n", bcolors.BrightRed, len(leakResult.DNSServers), bcolors.Endc)
         for _, server := range leakResult.DNSServers {
             if !server.ViaTor {
-                Notify(NOTIFY_WARNING, fmt.Sprintf("Leaked DNS: %s (ISP: %s, Country: %s)", 
-                    server.IP, server.ISP, server.Country))
+                fmt.Printf("%s[!] Leaked DNS: %s (ISP: %s, Country: %s)%s\n", bcolors.BrightYellow, server.IP, server.ISP, server.Country, bcolors.Endc)
             }
         }
-        
-        Notify(NOTIFY_INFO, "Attempting to fix DNS leaks...")
+        fmt.Printf("%s[+] Attempting to fix DNS leaks ...%s\n", bcolors.BrightBlue, bcolors.Endc)
         if err := FixDNSLeaks(); err != nil {
-            Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to fix DNS leaks: %v", err))
+            fmt.Printf("%s[!] Failed to fix DNS leaks: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
         } else {
-            Notify(NOTIFY_SUCCESS, "DNS leaks fixed! Please run the test again.")
+            fmt.Printf("%s[+] DNS leaks fixed! Please run the test again %s...\n", bcolors.BrightGreen, bcolors.Endc)
         }
-        
-        return &leakResult, fmt.Errorf("%s%s[!] %sDNS leak detected", bcolors.Bold, bcolors.Red, bcolors.Endc)
-    } else {
-        Notify(NOTIFY_SUCCESS, "No DNS leaks detected. All DNS queries are going through Tor.")
-        return &leakResult, nil
+        return &leakResult, fmt.Errorf("DNS leak detected")
     }
+    fmt.Printf("%s[+] No DNS leaks detected. All DNS queries are going through Tor.%s\n", bcolors.BrightGreen, bcolors.Endc)
+    return &leakResult, nil
 }
 
 func TestDNSLeak() (string, error) {
@@ -2106,8 +1693,7 @@ func TestDNSLeak() (string, error) {
     result.DNSServers = dnsServers
     result.LeakDetected = leakDetected
 
-    coloredJSON := formatDNSLeakResultColored(result)
-    return coloredJSON, nil
+    return formatDNSLeakResultColored(result), nil
 }
 
 func checkTorUsage() (TorResult, error) {
@@ -2116,7 +1702,7 @@ func checkTorUsage() (TorResult, error) {
     cmd := exec.Command("timeout", "10", "torify", "curl", "-s", "https://check.torproject.org/api/ip")
     output, err := cmd.Output()
     if err != nil {
-        return result, fmt.Errorf("tor check failed: %v", err)
+        return result, fmt.Errorf("tor check failed: %v\n", err)
     }
 
     var torResponse struct {
@@ -2126,13 +1712,12 @@ func checkTorUsage() (TorResult, error) {
     }
 
     if err := json.Unmarshal(output, &torResponse); err != nil {
-        return result, fmt.Errorf("[!] Failed to parse tor response: %v", err)
+        return result, fmt.Errorf("Failed to parse tor response: %v\n", err)
     }
 
     result.IsUsingTor = torResponse.IsTor
     result.ExitIP = torResponse.IP
     result.ExitCountry = torResponse.Country
-
     return result, nil
 }
 
@@ -2150,32 +1735,23 @@ func performDNSLeakTests() ([]DNSServer, bool) {
         {"OpenDNS", "208.67.222.222"},
     }
 
-    testDomains := []string{
-        "google.com",
-        "facebook.com",
-        "amazon.com",
-        "microsoft.com",
-    }
+    testDomains := []string{"google.com", "facebook.com", "amazon.com", "microsoft.com"}
 
     systemDNS, err := getSystemDNSServers()
     if err == nil {
         for _, dnsIP := range systemDNS {
             isTor := isDNSThroughTor(dnsIP)
-            server := DNSServer{
-                IP:     dnsIP,
-                ViaTor: isTor,
-            }
+            server := DNSServer{IP: dnsIP, ViaTor: isTor}
             ipInfo, err := getIPInfo(dnsIP)
             if err == nil {
                 server.ISP = ipInfo.ISP
                 server.Country = ipInfo.Country
                 server.ASN = ipInfo.ASN
             }
-            
             servers = append(servers, server)
             if !isTor {
                 leakDetected = true
-                Notify(NOTIFY_WARNING, fmt.Sprintf("DNS leak detected: %s (ISP: %s)", dnsIP, server.ISP))
+                fmt.Printf("%s[!] DNS leak detected: %s (ISP: %s)%s\n", bcolors.BrightYellow, dnsIP, server.ISP, bcolors.Endc)
             }
         }
     }
@@ -2184,16 +1760,14 @@ func performDNSLeakTests() ([]DNSServer, bool) {
         if method.dns == "" {
             continue
         }
-        
         for _, domain := range testDomains {
             server, err := testDNSResolution(domain, method.dns)
             if err == nil && server.IP != "" {
                 isTor := isTorExitNode(server.IP)
                 server.ViaTor = isTor
-                
                 if !isTor {
                     leakDetected = true
-                    Notify(NOTIFY_WARNING, fmt.Sprintf("DNS leak detected via %s: %s", method.name, server.IP))
+                    fmt.Printf("%s[!] DNS leak detected via %s: %s%s ...\n", bcolors.BrightYellow, method.name, server.IP, bcolors.Endc)
                 }
                 exists := false
                 for _, s := range servers {
@@ -2225,64 +1799,54 @@ func isDNSThroughTor(dnsIP string) bool {
     if err == nil && len(strings.TrimSpace(string(output))) > 0 {
         return true
     }
-
     if strings.HasPrefix(dnsIP, "10.192.") {
         return true
     }
-    
     return false
 }
 
 func FixDNSLeaks() error {
-    Notify(NOTIFY_DNS, "Fixing DNS leaks...")
+    fmt.Printf("%s[+] Fixing DNS leaks ...%s\n", bcolors.BrightCyan, bcolors.Endc)
+
     if err := ConfigDnsmasq(); err != nil {
-        return fmt.Errorf("failed to configure dnsmasq: %v", err)
+        return fmt.Errorf("Failed to configure dnsmasq: %v\n", err)
     }
 
-    if err := ConfigureResolv(); err != nil {
-        return fmt.Errorf("failed to configure resolv.conf: %v", err)
-    }
-
-    services := []string{
-        "systemd-resolved",
-        "dnsmasq",
-        "tor@default",
-    }
-    
+    services := []string{torUnit(), "dnsmasq"}
     for _, service := range services {
         if err := exec.Command("sudo", "systemctl", "restart", service).Run(); err != nil {
-            Notify(NOTIFY_WARNING, fmt.Sprintf("Failed to restart %s: %v", service, err))
+            fmt.Printf("%s[!] Failed to restart %s: %v%s\n", bcolors.BrightYellow, service, err, bcolors.Endc)
         }
         time.Sleep(500 * time.Millisecond)
     }
 
-    cmd := exec.Command("dig", "+short", "google.com", "@127.0.0.1", "-p", "5353")
+    if err := ConfigureResolv(); err != nil {
+        return fmt.Errorf("Failed to configure resolv.conf: %v\n", err)
+    }
+
+    cmd := exec.Command("dig", "+short", "google.com", "@127.0.0.1", "-p", "53")
     output, err := cmd.Output()
     if err != nil {
-        return fmt.Errorf("DNS through Tor failed: %v", err)
+        return fmt.Errorf("DNS through dnsmasq failed: %v\n", err)
     }
-    
     if len(strings.TrimSpace(string(output))) == 0 {
-        return fmt.Errorf("DNS through Tor returned empty response")
+        return fmt.Errorf("DNS through dnsmasq returned empty response")
     }
-    
-    Notify(NOTIFY_SUCCESS, "DNS leaks fixed ...")
+
+    fmt.Printf("%s[+] DNS leaks fixed ...%s\n", bcolors.BrightGreen, bcolors.Endc)
     return nil
 }
 
 func testDNSResolution(domain, dnsServer string) (DNSServer, error) {
     server := DNSServer{IP: dnsServer}
-
     cmd := exec.Command("dig", "+short", domain, "@"+dnsServer)
     output, err := cmd.Output()
     if err != nil {
         return server, err
     }
-
     if strings.TrimSpace(string(output)) == "" {
         return server, fmt.Errorf("no DNS response from %s", dnsServer)
     }
-
     ipInfo, err := getIPInfo(dnsServer)
     if err == nil {
         server.ISP = ipInfo.ISP
@@ -2293,7 +1857,6 @@ func testDNSResolution(domain, dnsServer string) (DNSServer, error) {
         server.Country = "Unknown"
         server.ASN = "Unknown"
     }
-
     return server, nil
 }
 
@@ -2304,30 +1867,22 @@ func isTorExitNode(ip string) bool {
         return false
     }
     defer resp.Body.Close()
-
     body, err := io.ReadAll(resp.Body)
     if err != nil {
         return false
     }
-
     return strings.Contains(string(body), ip)
 }
 
 func testSystemDNS() ([]DNSServer, bool) {
     var servers []DNSServer
     leakDetected := false
-
     dnsServers, err := getSystemDNSServers()
     if err != nil {
         return servers, true
     }
-
     for _, dnsIP := range dnsServers {
-        server := DNSServer{
-            IP:     dnsIP,
-            ViaTor: isTorExitNode(dnsIP),
-        }
-
+        server := DNSServer{IP: dnsIP, ViaTor: isTorExitNode(dnsIP)}
         if !server.ViaTor {
             leakDetected = true
             ipInfo, err := getIPInfo(dnsIP)
@@ -2341,10 +1896,8 @@ func testSystemDNS() ([]DNSServer, bool) {
                 server.ASN = "Unknown"
             }
         }
-
         servers = append(servers, server)
     }
-
     return servers, leakDetected
 }
 
@@ -2353,10 +1906,8 @@ func getSystemDNSServers() ([]string, error) {
     if err != nil {
         return nil, err
     }
-
     var servers []string
-    lines := strings.Split(string(content), "\n")
-    for _, line := range lines {
+    for _, line := range strings.Split(string(content), "\n") {
         if strings.HasPrefix(line, "nameserver") {
             parts := strings.Fields(line)
             if len(parts) >= 2 {
@@ -2364,7 +1915,6 @@ func getSystemDNSServers() ([]string, error) {
             }
         }
     }
-
     return servers, nil
 }
 
@@ -2373,7 +1923,6 @@ func formatDNSLeakResultColored(result DNSLeakTestResult) string {
     if result.DNSServers != nil && len(result.DNSServers) > 0 {
         dnsServersStr = formatDNSServersColored(result.DNSServers)
     }
-
     return fmt.Sprintf(`%s
 {
   "timestamp": "%s%s%s",
@@ -2400,7 +1949,6 @@ func formatTorCheckCountry(torCheck TorResult) string {
 func formatDNSServersColored(servers []DNSServer) string {
     var builder strings.Builder
     builder.WriteString("[\n")
-
     for i, server := range servers {
         builder.WriteString(fmt.Sprintf(`    {
       "ip": "%s%s%s",
@@ -2408,13 +1956,12 @@ func formatDNSServersColored(servers []DNSServer) string {
       "country": "%s%s%s",
       "asn": "%s%s%s",
       "via_tor": %s%t%s
-    }`, bcolors.Cyan, server.IP, bcolors.Endc, bcolors.Cyan, server.ISP, bcolors.Endc, bcolors.Cyan, server.Country, bcolors.Endc, bcolors.Cyan, server.ASN, bcolors.Endc, bcolors.Cyan, server.ViaTor, bcolors.Endc))
-
+    }`,
+            bcolors.Cyan, server.IP, bcolors.Endc, bcolors.Cyan, server.ISP, bcolors.Endc, bcolors.Cyan, server.Country, bcolors.Endc, bcolors.Cyan, server.ASN, bcolors.Endc, bcolors.Cyan, server.ViaTor, bcolors.Endc))
         if i < len(servers)-1 {
             builder.WriteString(",\n")
         }
     }
-
     builder.WriteString("\n  ]")
     return builder.String()
 }
@@ -2424,23 +1971,19 @@ func stripColors(text string) string {
     return re.ReplaceAllString(text, "")
 }
 
-// ============= TOR STATUS FUNCTIONS =============
-
 func TorStatus(retryCount int) {
-    Notify(NOTIFY_TOR, "Checking Tor network status...")
+    fmt.Printf("\n%s%s[+] %sChecking status %sTor network %s...", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Cyan, bcolors.Endc)
 
     if retryCount >= 3 {
-        Notify(NOTIFY_ERROR, "Failed to check Tor status after 3 attempts")
-        // Try to diagnose the issue
+        fmt.Printf("\n%s[!] Failed to check Tor status in 3 attempts %s...", bcolors.BrightRed, bcolors.Endc)
         if err := testTorConnectivity(); err != nil {
-            Notify(NOTIFY_ERROR, fmt.Sprintf("Diagnosis: %v", err))
+            fmt.Printf("\n%s[!] Diagnosis: %v%s ...\n", bcolors.BrightRed, err, bcolors.Endc)
         }
         return
     }
 
-    // First test connectivity
     if err := testTorConnectivity(); err != nil {
-        Notify(NOTIFY_WARNING, fmt.Sprintf("Connectivity issue: %v, retrying...", err))
+        fmt.Printf("\n%s%s[!] %sConnectivity issue: %s%v%s, retrying ...", bcolors.Bold, bcolors.Red, bcolors.Endc, bcolors.Yellow, err, bcolors.Endc)
         time.Sleep(9 * time.Second)
         TorStatus(retryCount + 1)
         return
@@ -2448,7 +1991,7 @@ func TorStatus(retryCount int) {
 
     result, err := CheckTorStatus()
     if err != nil {
-        Notify(NOTIFY_WARNING, fmt.Sprintf("Status check failed: %v, retrying...", err))
+        fmt.Printf("\n%s%s[!] %sStatus check failed: %s%v%s, retrying ...", bcolors.Bold, bcolors.Red, bcolors.Endc, bcolors.Yellow, err, bcolors.Endc)
         time.Sleep(9 * time.Second)
         TorStatus(retryCount + 1)
         return
@@ -2457,34 +2000,17 @@ func TorStatus(retryCount int) {
 }
 
 func CheckTorStatus() (map[string]string, error) {
-    // Try multiple methods to check Tor status
-    
-    // Method 1: Check Tor's control port
-    cmd := exec.Command("timeout", "5", "torify", "curl", "-s", "https://check.torproject.org/api/ip")
-    output, err := cmd.Output()
-    if err == nil {
-        var result map[string]interface{}
-        if err := json.Unmarshal(output, &result); err == nil {
-            if isTor, ok := result["IsTor"].(bool); ok && isTor {
-                return map[string]string{
-                    "ip":    result["IP"].(string),
-                    "title": "Congratulations. You are using Tor.",
-                }, nil
-            }
-        }
-    }
-    
-    // Method 2: Try direct HTTP with proxy
+
     client := &http.Client{
         Timeout: 15 * time.Second,
         Transport: &http.Transport{
             Proxy: http.ProxyURL(&url.URL{
-                Scheme: "socks5",
-                Host:   "127.0.0.1:9050",
+                Scheme: "http",
+                Host:   "127.0.0.1:3128",
             }),
         },
     }
-    
+
     resp, err := client.Get("https://check.torproject.org/api/ip")
     if err == nil {
         defer resp.Body.Close()
@@ -2501,63 +2027,32 @@ func CheckTorStatus() (map[string]string, error) {
             }
         }
     }
-    
-    // Method 3: Check if Tor is running locally
-    if isTorRunning() {
-        // Get IP from Tor via SOCKS
-        cmd = exec.Command("timeout", "5", "torsocks", "curl", "-s", "https://check.torproject.org/api/ip")
-        output, err = cmd.Output()
-        if err == nil {
-            var result map[string]interface{}
-            if err := json.Unmarshal(output, &result); err == nil {
-                if isTor, ok := result["IsTor"].(bool); ok && isTor {
-                    return map[string]string{
-                        "ip":    result["IP"].(string),
-                        "title": "Congratulations. You are using Tor.",
-                    }, nil
-                }
-            }
-        }
-    }
-    
-    // Method 4: Get IP from local Tor
-    ip := getPublicIP()
-    if ip != "" {
-        return map[string]string{
-            "ip":    ip,
-            "title": "Unknown - Tor may not be working properly",
-        }, nil
-    }
-    
+
     return nil, fmt.Errorf("could not verify Tor status")
 }
 
 func testTorConnectivity() error {
-    Notify(NOTIFY_TOR, "Testing Tor connectivity ...")
-    
-    // Test 1: Check if Tor is running
+    fmt.Printf("\n%s%s[+] %sTesting %sTor onion connections %s...", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Cyan, bcolors.Endc)
+
     if !isTorRunning() {
-        return fmt.Errorf("Tor service is not running ...")
+        return fmt.Errorf("Tor service is not running")
     }
-    
-    // Test 2: Test SOCKS proxy
+
     conn, err := net.DialTimeout("tcp", "127.0.0.1:9050", 5*time.Second)
     if err != nil {
-        return fmt.Errorf("Tor SOCKS proxy not responding: %v", err)
+        return fmt.Errorf("Tor SOCKS proxy not responding: %v\n", err)
     }
     conn.Close()
-    
-    // Test 3: Test DNS through Tor
+
     cmd := exec.Command("timeout", "5", "dig", "+short", "google.com", "@127.0.0.1", "-p", "5353")
     output, err := cmd.Output()
     if err != nil {
-        return fmt.Errorf("DNS through Tor failed: %v", err)
+        return fmt.Errorf("DNS through Tor failed: %v\n", err)
     }
     if len(strings.TrimSpace(string(output))) == 0 {
         return fmt.Errorf("DNS through Tor returned empty response")
     }
-    
-    Notify(NOTIFY_SUCCESS, "Tor connectivity test passed")
+
     return nil
 }
 
@@ -2566,7 +2061,6 @@ func extractIP(body string) string {
     if matches := ipRegex.FindStringSubmatch(body); len(matches) > 1 {
         return matches[1]
     }
-
     fallbackRegex := regexp.MustCompile(`\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b`)
     if ip := fallbackRegex.FindString(body); ip != "" {
         return ip
@@ -2583,61 +2077,39 @@ func extractTitle(body string) string {
 }
 
 func displayTorResult(result map[string]string) {
-    fmt.Printf("\n%s%s[>] %s%sYour IP address: %s%s%s", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Yellow, bcolors.Cyan, result["ip"], bcolors.Endc)
+    fmt.Printf("\n%s%s[+] %sYour IP address: %s%s%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Yellow, result["ip"], bcolors.Endc)
 
     if strings.Contains(result["title"], "Congratulations") {
-        Notify(NOTIFY_SUCCESS, result["title"])
-        Notify(NOTIFY_SUCCESS, "Your connection is secured through Tor...")
+        fmt.Printf("%s%s[+] %s%s%s%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Green, result["title"], bcolors.Endc)
+        fmt.Printf("%s%s[*] %sYour connection is %ssecured through Tor%s ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Cyan, bcolors.Endc)
     } else {
-        Notify(NOTIFY_ERROR, result["title"])
-        Notify(NOTIFY_WARNING, "Warning: You are NOT using the Tor network!")
-        Notify(NOTIFY_INFO, "For enhanced privacy, consider using Tor network...")
+        fmt.Printf("%s%s[!] %s%s%s ...\n", bcolors.Bold, bcolors.Red, bcolors.Cyan, result["title"], bcolors.Endc)
+        fmt.Printf("%s%s[!] %sWarning: You are NOT using the Tor network!\n", bcolors.Bold, bcolors.BrightYellow, bcolors.Endc)
+        fmt.Printf("%s%s[+] %sFor enhanced privacy, consider using Tor network ...\n", bcolors.Bold, bcolors.BrightBlue, bcolors.Endc)
     }
-
     fmt.Printf("%s", "\n")
 }
 
-func TorCircuit() error {
-    ip, err := SystemIP()
-    if err != nil {
-        return fmt.Errorf("%sFailed to get IP address: %v%s", bcolors.BrightRed, err, bcolors.Endc)
-    }
-
-    if !strings.Contains(CheckIptables(), "torsocks") {
-        return fmt.Errorf("\n%s[!] Torsocks not started yet ...%s", bcolors.Colors(), bcolors.Endc)
-    }
-
-    if err := exec.Command("service", "tor", "reload").Run(); err != nil {
-        return fmt.Errorf("%s[!] Failed to reload Tor service: %v%s", bcolors.BrightRed, err, bcolors.Endc)
-    }
-
-    Notify(NOTIFY_TOR, "Scrambling Tor Nodes")
-    Notify(NOTIFY_TOR, fmt.Sprintf("Your new IP appears to be: %s", ip))
-    return nil
-}
-
-// ============= ADDITIONAL FUNCTIONS =============
-
 func StartServices() error {
-    Notify(NOTIFY_INFO, fmt.Sprintf("Starting macchanger, dnsmasq, privoxy, squid, tor"))
+    activeInterface := utils.InterFace()
+    fmt.Printf("%s[+] Starting macchanger, dnsmasq, privoxy, squid, tor%s\n", bcolors.BrightBlue, bcolors.Endc)
 
     services := []string{
+        fmt.Sprintf("changemac@%s.service", activeInterface),
         "tor@default.service",
         "dnsmasq.service",
         "privoxy.service",
         "squid.service",
-        "changemac@eth0.service",
     }
 
     var startedServices []string
     var failedServices []string
 
     for _, service := range services {
-        fmt.Printf("    %s[!] %sStarted: %s%s%s\n", bcolors.Bold, bcolors.Endc, bcolors.Cyan, service, bcolors.Endc)
-
+        fmt.Printf("    %s[!] Started: %s%s%s\n", bcolors.Bold, bcolors.Endc, bcolors.Cyan, service, bcolors.Endc)
         cmd := exec.Command("systemctl", "restart", service)
         if err := cmd.Run(); err != nil {
-            Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to start %s: %v", service, err))
+            fmt.Printf("%s[!] Failed to start %s: %v%s\n", bcolors.BrightRed, service, err, bcolors.Endc)
             failedServices = append(failedServices, service)
         } else {
             startedServices = append(startedServices, service)
@@ -2645,12 +2117,11 @@ func StartServices() error {
         }
     }
 
-    Notify(NOTIFY_INFO, "Verifying services...")
+    fmt.Printf("%s[+] Verifying services ...%s\n", bcolors.BrightBlue, bcolors.Endc)
     time.Sleep(1 * time.Second)
 
     var runningServices []string
     var notRunningServices []string
-
     for _, service := range startedServices {
         cmd := exec.Command("systemctl", "is-active", service)
         output, err := cmd.Output()
@@ -2662,51 +2133,24 @@ func StartServices() error {
     }
 
     if len(runningServices) > 0 {
-        Notify(NOTIFY_INFO, fmt.Sprintf("Running services: %s", strings.Join(runningServices, ", ")))
+        fmt.Printf("%s[+] Running services: %s%s\n", bcolors.BrightBlue, strings.Join(runningServices, ", "), bcolors.Endc)
     }
-
     if len(notRunningServices) > 0 {
-        Notify(NOTIFY_WARNING, fmt.Sprintf("Started but not running: %s", strings.Join(notRunningServices, ", ")))
+        fmt.Printf("%s[!] Started but not running: %s%s\n", bcolors.BrightYellow, strings.Join(notRunningServices, ", "), bcolors.Endc)
+    }
+    if len(failedServices) > 0 {
+        fmt.Printf("%s[!] Failed to start: %s%s\n", bcolors.BrightRed, strings.Join(failedServices, ", "), bcolors.Endc)
     }
 
     if len(failedServices) > 0 {
-        Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to start: %s", strings.Join(failedServices, ", ")))
+        return fmt.Errorf("Failed to start %d services: %s", len(failedServices), strings.Join(failedServices, ", "))
     }
-
-    Notify(NOTIFY_INFO, "Enabling services to start on boot...")
-    for _, service := range runningServices {
-        exec.Command("systemctl", "enable", service).Run()
-    }
-
-    if len(failedServices) > 0 {
-        return fmt.Errorf("failed to start %d services: %s", len(failedServices), strings.Join(failedServices, ", "))
-    }
-
     if len(notRunningServices) > 0 {
         return fmt.Errorf("%d services started but not running: %s", len(notRunningServices), strings.Join(notRunningServices, ", "))
     }
 
-    Notify(NOTIFY_SUCCESS, "All services started successfully...")
+    fmt.Printf("%s[+] All services started and running ...%s\n", bcolors.BrightGreen, bcolors.Endc)
     return nil
-}
-
-func ConfigProxyEnv() {
-    filePath := "/etc/profile.d/proxy.sh"
-    if _, err := os.Stat(filePath); os.IsNotExist(err) {
-        proxyContent := `# Generated by africana-framework
-export http_proxy="http://127.0.0.1:3129"
-export https_proxy="http://127.0.0.1:3129"
-export ftp_proxy="http://127.0.0.1:3129"
-export all_proxy="socks5://127.0.0.1:9050"
-export no_proxy="localhost,127.0.0.1"
-`
-        err := os.WriteFile(filePath, []byte(proxyContent), 0644)
-        if err != nil {
-            Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to write proxy environment: %v", err))
-            return
-        }
-        Notify(NOTIFY_SUCCESS, "Proxy environment variables configured")
-    }
 }
 
 func WaitForDNS() error {
@@ -2715,10 +2159,10 @@ func WaitForDNS() error {
         cmd := exec.Command("dig", "+short", "google.com", "@127.0.0.1", "-p", "5353")
         output, err := cmd.Output()
         if err == nil && len(strings.TrimSpace(string(output))) > 0 {
-            Notify(NOTIFY_SUCCESS, fmt.Sprintf("DNS is ready after %d attempts", i+1))
+            fmt.Printf("%s[+] DNS is ready after %d attempts%s\n", bcolors.BrightGreen, i+1, bcolors.Endc)
             return nil
         }
-        Notify(NOTIFY_INFO, fmt.Sprintf("Waiting for DNS to be ready... (%d/%d)", i+1, maxAttempts))
+        fmt.Printf("%s[+] Waiting for DNS to be ready... (%d/%d)%s\n", bcolors.BrightBlue, i+1, maxAttempts, bcolors.Endc)
         time.Sleep(2 * time.Second)
     }
     return fmt.Errorf("DNS service not ready after %d attempts", maxAttempts)
@@ -2736,184 +2180,38 @@ func IsServiceActive(service string) (bool, error) {
     return strings.TrimSpace(string(output)) == "active", nil
 }
 
-func CheckDNSmasq() error {
-    cmd := exec.Command("dig", "+short", "google.com", "@127.0.0.1", "-p", "5353")
-    output, err := cmd.Output()
-    if err != nil {
-        return fmt.Errorf("dnsmasq not responding: %v", err)
-    }
-    if len(strings.TrimSpace(string(output))) == 0 {
-        return fmt.Errorf("dnsmasq returned empty response")
-    }
-    Notify(NOTIFY_SUCCESS, "DNSmasq is working properly")
-    return nil
-}
-
-func RestoreOriginalConfigs() error {
-    var restoredFiles []string
-    var failedFiles []string
-
-    // Define all configuration files to restore
-    backups := []ConfigBackup{
-        {
-            OriginalPath: "/etc/resolv.conf",
-            BackupPath:   "/etc/resolv.conf.backup_torsocks",
-            ServiceName:  "systemd-resolved",
-            RestartCmd:   "systemctl restart systemd-resolved",
-        },
-        {
-            OriginalPath: "/etc/tor/torrc",
-            BackupPath:   "/etc/tor/torrc.bak_torsocks",
-            ServiceName:  "tor",
-            RestartCmd:   "systemctl restart tor",
-        },
-        {
-            OriginalPath: "/etc/privoxy/config",
-            BackupPath:   "/etc/privoxy/config.bak_africana",
-            ServiceName:  "privoxy",
-            RestartCmd:   "systemctl restart privoxy",
-        },
-        {
-            OriginalPath: "/etc/squid/squid.conf",
-            BackupPath:   "/etc/squid/squid.conf.bak_africana",
-            ServiceName:  "squid",
-            RestartCmd:   "systemctl restart squid",
-        },
-        {
-            OriginalPath: "/etc/dnsmasq.conf",
-            BackupPath:   "/etc/dnsmasq.conf.bak_africana",
-            ServiceName:  "dnsmasq",
-            RestartCmd:   "systemctl restart dnsmasq",
-        },
-        {
-            OriginalPath: "/etc/dhcp/dhclient.conf",
-            BackupPath:   "/etc/dhcp/dhclient.conf.bak_africana",
-            ServiceName:  "dhclient",
-            RestartCmd:   "systemctl restart networking",
-        },
-    }
-
-    for _, backup := range backups {
-        Notify(NOTIFY_CONFIG, fmt.Sprintf("Restoring %s...", filepath.Base(backup.OriginalPath)))
-
-        if err := restoreSingleConfig(backup); err != nil {
-            Notify(NOTIFY_ERROR, fmt.Sprintf("Failed: %v", err))
-            failedFiles = append(failedFiles, filepath.Base(backup.OriginalPath))
-        } else {
-            Notify(NOTIFY_SUCCESS, fmt.Sprintf("Restored %s successfully", filepath.Base(backup.OriginalPath)))
-            restoredFiles = append(restoredFiles, filepath.Base(backup.OriginalPath))
-        }
-        time.Sleep(200 * time.Millisecond)
-    }
-
-    // Remove proxy environment variables
-    if err := removeProxyEnv(); err != nil {
-        Notify(NOTIFY_WARNING, fmt.Sprintf("Failed to remove proxy env: %v", err))
-    }
-
-    // Restart services that were modified
-    if err := restartModifiedServices(); err != nil {
-        Notify(NOTIFY_WARNING, fmt.Sprintf("Failed to restart services: %v", err))
-    }
-
-    // Print summary
-    fmt.Printf(`
-  %s✅ Restored%s : %s%d%s files
-  %s❌ Failed%s   : %s%d%s files
-
-`,
-        bcolors.Green, bcolors.Endc, bcolors.Cyan, len(restoredFiles), bcolors.Endc,
-        bcolors.Red, bcolors.Endc, bcolors.Cyan, len(failedFiles), bcolors.Endc)
-
-    if len(failedFiles) > 0 {
-        return fmt.Errorf("failed to restore %d files", len(failedFiles))
-    }
-
-    Notify(NOTIFY_SUCCESS, "Original configurations restored ...")
-    return nil
-}
-
 func restoreSingleConfig(backup ConfigBackup) error {
-    // Check if backup exists
-    if _, err := os.Stat(backup.BackupPath); os.IsNotExist(err) {
-        // Backup doesn't exist, try to restore from system default
-        return restoreFromSystemDefault(backup.OriginalPath)
-    }
-
-    // Read backup content
     backupContent, err := os.ReadFile(backup.BackupPath)
     if err != nil {
-        return fmt.Errorf("failed to read backup: %v", err)
+        return fmt.Errorf("Failed to read backup: %v\n", err)
     }
 
-    // Check if original exists and is different
     if _, err := os.Stat(backup.OriginalPath); err == nil {
         originalContent, err := os.ReadFile(backup.OriginalPath)
         if err == nil && string(originalContent) == string(backupContent) {
-            // Files are identical, no need to restore
+            removeBackupFile(backup.BackupPath)
             return nil
         }
     }
 
-    // Restore the backup
     if err := os.WriteFile(backup.OriginalPath, backupContent, 0644); err != nil {
-        return fmt.Errorf("failed to restore file: %v", err)
+        if sudoErr := exec.Command("sudo", "cp", backup.BackupPath, backup.OriginalPath).Run(); sudoErr != nil {
+            return fmt.Errorf("Failed to restore file: %v\n", err)
+        }
     }
-
-    // Remove backup after successful restore
-    if err := os.Remove(backup.BackupPath); err != nil {
-        // Non-critical error, just log it
-        Notify(NOTIFY_WARNING, fmt.Sprintf("Could not remove backup: %v", err))
-    }
-
+    removeBackupFile(backup.BackupPath)
     return nil
 }
 
-func restoreFromSystemDefault(filePath string) error {
-    // Try to get default configuration from system
-    var defaultContent string
-
-    switch filePath {
-    case "/etc/resolv.conf":
-        defaultContent = `# Generated by systemd-resolved
-nameserver 8.8.8.8
-nameserver 8.8.4.4
-`
-    case "/etc/tor/torrc":
-        defaultContent = `## Configuration file for Tor
-## See 'man tor' for more options
-
-SocksPort 9050
-`
-    case "/etc/privoxy/config":
-        defaultContent = `# Privoxy configuration
-listen-address 127.0.0.1:8118
-forward-socks5t / 127.0.0.1:9050 .
-`
-    case "/etc/squid/squid.conf":
-        defaultContent = `# Squid configuration
-http_port 3128
-http_access allow localnet
-http_access allow localhost
-http_access deny all
-`
-    case "/etc/dnsmasq.conf":
-        defaultContent = `# Dnsmasq configuration
-port=53
-listen-address=127.0.0.1
-`
-    case "/etc/dhcp/dhclient.conf":
-        defaultContent = `# Dhclient configuration
-`
-    default:
-        return fmt.Errorf("no default template for %s", filePath)
+func removeBackupFile(path string) {
+    if _, err := os.Stat(path); err != nil {
+        return
     }
-
-    if err := os.WriteFile(filePath, []byte(defaultContent), 0644); err != nil {
-        return fmt.Errorf("failed to write default config: %v", err)
+    if err := os.Remove(path); err != nil {
+        if sudoErr := exec.Command("sudo", "rm", "-f", path).Run(); sudoErr != nil {
+            fmt.Printf("%s[!] Could not remove backup %s: %v%s\n", bcolors.BrightYellow, path, err, bcolors.Endc)
+        }
     }
-
-    return nil
 }
 
 func removeProxyEnv() error {
@@ -2927,21 +2225,14 @@ func removeProxyEnv() error {
         if _, err := os.Stat(file); err == nil {
             content, err := os.ReadFile(file)
             if err == nil {
-                // Remove proxy lines
-                lines := strings.Split(string(content), "\n")
                 var newLines []string
-                for _, line := range lines {
-                    if !strings.Contains(line, "proxy") && 
-                       !strings.Contains(line, "PROXY") &&
-                       !strings.Contains(line, "socks") &&
-                       !strings.Contains(line, "Socks") {
+                for _, line := range strings.Split(string(content), "\n") {
+                    if !strings.Contains(line, "proxy") && !strings.Contains(line, "PROXY") && !strings.Contains(line, "socks") && !strings.Contains(line, "Socks") {
                         newLines = append(newLines, line)
                     }
                 }
-                if len(newLines) != len(lines) {
-                    if err := os.WriteFile(file, []byte(strings.Join(newLines, "\n")), 0644); err != nil {
-                        return fmt.Errorf("failed to remove proxy from %s: %v", file, err)
-                    }
+                if err := os.WriteFile(file, []byte(strings.Join(newLines, "\n")), 0644); err != nil {
+                    return fmt.Errorf("Failed to remove proxy from %s: %v", file, err)
                 }
             }
         }
@@ -2950,103 +2241,70 @@ func removeProxyEnv() error {
 }
 
 func restartModifiedServices() error {
-    services := []string{
-        "systemd-resolved",
-        "tor",
-        "privoxy",
-        "squid",
-        "dnsmasq",
-        "networking",
-    }
+    services := []string{"systemd-resolved", "tor", "privoxy", "squid", "dnsmasq", "networking"}
 
-    Notify(NOTIFY_INFO, "Restarting modified services...")
+    fmt.Printf("%s[+] Restarting modified services ...%s\n", bcolors.BrightBlue, bcolors.Endc)
 
-    var restarted []string
     var failed []string
-
     for _, service := range services {
-        // Check if service exists
-        cmd := exec.Command("systemctl", "list-unit-files", service+".service")
-        output, _ := cmd.Output()
-        if !strings.Contains(string(output), service+".service") {
+        if !serviceExists(service + ".service") {
             continue
         }
-
-        cmd = exec.Command("systemctl", "restart", service)
-        if err := cmd.Run(); err != nil {
-            Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to restart %s: %v", service, err))
+        if err := exec.Command("systemctl", "restart", service).Run(); err != nil {
+            fmt.Printf("%s[!] Failed to restart %s: %v%s\n", bcolors.BrightRed, service, err, bcolors.Endc)
             failed = append(failed, service)
         } else {
-            Notify(NOTIFY_SUCCESS, fmt.Sprintf("Restarted %s", service))
-            restarted = append(restarted, service)
+            fmt.Printf("%s[+] Restarted %s%s\n", bcolors.BrightGreen, service, bcolors.Endc)
         }
         time.Sleep(100 * time.Millisecond)
     }
 
     if len(failed) > 0 {
-        return fmt.Errorf("failed to restart: %s", strings.Join(failed, ", "))
+        return fmt.Errorf("Failed to restart: %s", strings.Join(failed, ", "))
     }
     return nil
 }
 
-// ============= CHECK CURRENT CONFIGURATION STATUS =============
-
 func CheckConfigStatus() error {
-
     configs := map[string]string{
-        "/etc/resolv.conf":       "DNS Configuration",
-        "/etc/tor/torrc":         "Tor Configuration",
-        "/etc/privoxy/config":    "Privoxy Configuration",
-        "/etc/squid/squid.conf":  "Squid Configuration",
-        "/etc/dnsmasq.conf":      "Dnsmasq Configuration",
+        "/etc/resolv.conf":      "DNS Configuration",
+        "/etc/tor/torrc":        "Tor Configuration",
+        "/etc/privoxy/config":   "Privoxy Configuration",
+        "/etc/squid/squid.conf": "Squid Configuration",
+        "/etc/dnsmasq.conf":     "Dnsmasq Configuration",
     }
 
-    Notify(NOTIFY_INFO, "Checking configuration status...")
+    fmt.Printf("%s[+] Checking configuration status ...%s\n", bcolors.BrightBlue, bcolors.Endc)
 
     for path, name := range configs {
         if _, err := os.Stat(path); err == nil {
             content, err := os.ReadFile(path)
             if err == nil {
-                // Check if it's our config
                 isAfricana := strings.Contains(string(content), "africana-framework")
                 isTorsocks := strings.Contains(string(content), "torsocks")
-                
+
                 status := "Default"
                 color := bcolors.Green
                 if isAfricana || isTorsocks {
                     status = "Modified by Tor"
                     color = bcolors.Yellow
                 }
-                
-                fmt.Printf("  %s•%s %-25s : %s%s%s\n", 
-                    bcolors.Cyan, bcolors.Endc, 
-                    name, 
-                    color, status, bcolors.Endc)
+
+                fmt.Printf("  %s•%s %-25s : %s%s%s\n", bcolors.Cyan, bcolors.Endc, name, color, status, bcolors.Endc)
             }
         } else {
-            fmt.Printf("  %s•%s %-25s : %s[NOT FOUND]%s\n", 
-                bcolors.Cyan, bcolors.Endc, 
-                name, 
-                bcolors.Red, bcolors.Endc)
+            fmt.Printf("  %s•%s %-25s : %s[NOT FOUND]%s\n", bcolors.Cyan, bcolors.Endc, name, bcolors.Red, bcolors.Endc)
         }
     }
 
-    // Check iptables status
     cmd := exec.Command("iptables", "-L", "-n")
     output, err := cmd.Output()
     if err == nil {
-        isTorRedirect := strings.Contains(string(output), "REDIRECT") && 
-                         strings.Contains(string(output), "9040")
+        isTorRedirect := strings.Contains(string(output), "REDIRECT") && strings.Contains(string(output), "9040")
         if isTorRedirect {
-            fmt.Printf("  %s•%s %-25s : %s%s%s\n", 
-                bcolors.Cyan, bcolors.Endc,
-                "Firewall Rules",
-                bcolors.Yellow, "Modified for Tor", bcolors.Endc)
+            fmt.Printf("  %s•%s %-25s : %s%s%s\n", bcolors.Cyan, bcolors.Endc, "Firewall Rules", bcolors.Yellow, "Modified for Tor", bcolors.Endc)
         } else {
-            fmt.Printf("  %s•%s %-25s : %s%s%s\n", 
-                bcolors.Cyan, bcolors.Endc,
-                "Firewall Rules",
-                bcolors.Green, "Default", bcolors.Endc)
+            fmt.Printf("  %s•%s %-25s : %s%s%s\n", bcolors.Cyan, bcolors.Endc, "Firewall Rules", bcolors.Green, "Default", bcolors.Endc)
         }
     }
 
@@ -3054,78 +2312,97 @@ func CheckConfigStatus() error {
     return nil
 }
 
-// ============= UPDATE KillTor to use RestoreOriginalConfigs =============
-
 func KillTor() error {
     defer StopServices()
 
     trigger := 0
-    Notify(NOTIFY_CONFIG, "Reverting to default configurations...")
+    fmt.Printf("%s[+] Reverting to default configurations ...%s\n", bcolors.BrightWhite, bcolors.Endc)
 
-    // Restore all original configurations
+    exec.Command("sudo", "chattr", "-i", "/etc/resolv.conf").Run()
+
     if err := RestoreOriginalConfigs(); err != nil {
-        Notify(NOTIFY_WARNING, fmt.Sprintf("Some configurations could not be restored: %v", err))
+        fmt.Printf("%s[!] Some configurations could not be restored: %v%s\n", bcolors.BrightYellow, err, bcolors.Endc)
     }
 
+    exec.Command("bash", "-c", "sudo sysctl -w net.ipv6.conf.all.disable_ipv6=0; "+
+        "sudo sysctl -w net.ipv6.conf.default.disable_ipv6=0; "+
+        "sudo rm -f /etc/sysctl.d/99-africana-disable-ipv6.conf").Run()
+
     trigger++
-    Notify(NOTIFY_FW, "Restoring Default Iptables rules...")
+    fmt.Printf("%s[+] Restoring Default Iptables rules ...%s\n", bcolors.BrightRed, bcolors.Endc)
 
     if _, err := os.Stat("/etc/iptables_rules_torsocks.bak"); err == nil {
         cmd := exec.Command("bash", "-c", "sudo iptables-restore < /etc/iptables_rules_torsocks.bak")
         if output, err := cmd.CombinedOutput(); err != nil {
-            Notify(NOTIFY_ERROR, fmt.Sprintf("Failed to restore iptables from backup: %v\nOutput: %s", err, string(output)))
-            Notify(NOTIFY_WARNING, "Falling back to default reset...")
+            fmt.Printf("%s[!] Failed to restore iptables from backup: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
+            fmt.Printf("%s[!] Output: %s%s\n", bcolors.BrightYellow, string(output), bcolors.Endc)
+            fmt.Printf("%s[!] Falling back to default reset ...%s\n", bcolors.BrightYellow, bcolors.Endc)
             if err := ResetToDefault(true, true); err != nil {
-                return fmt.Errorf("%s%s[!] %sFailed to reset to default: %v\n", 
-                    bcolors.Bold, bcolors.Red, bcolors.Endc, err)
+                return fmt.Errorf("Failed to reset to default: %v\n", err)
             }
         } else {
-            Notify(NOTIFY_SUCCESS, "Successfully restored from backup")
+            fmt.Printf("%s[+] Done restoring from backup ...%s\n", bcolors.BrightGreen, bcolors.Endc)
             os.Remove("/etc/iptables_rules_torsocks.bak")
         }
     } else {
-        Notify(NOTIFY_WARNING, "No backup found, resetting to default rules...")
+        fmt.Printf("%s[!] No backup found, resetting to default rules ...%s\n", bcolors.BrightYellow, bcolors.Endc)
         if err := ResetToDefault(true, true); err != nil {
-            return fmt.Errorf("%s%s[!] %sFailed to reset to default: %v\n", 
-                bcolors.Bold, bcolors.Red, bcolors.Endc, err)
+            return fmt.Errorf("Failed to reset to default: %v\n", err)
         }
     }
     time.Sleep(1 * time.Second)
 
     if trigger == 0 {
-        return fmt.Errorf("%s%sNo instances of torsocks have been executed%s", 
-            bcolors.BrightRed, bcolors.Bold, bcolors.Endc)
-    } else {
-        Notify(NOTIFY_SUCCESS, "Everything completed...")
+        return fmt.Errorf("no instances of torsocks have been executed")
     }
+    fmt.Printf("%s[+] Everything completed ...%s\n", bcolors.BrightGreen, bcolors.Endc)
 
-    Notify(NOTIFY_INFO, "Preparing to stop all services...")
-
+    fmt.Printf("%s[+] Preparing to stop all services ...%s\n", bcolors.BrightBlue, bcolors.Endc)
     return nil
 }
 
-func CreateConfigBackups() error {
-    Notify(NOTIFY_CONFIG, "Creating backups of current configurations...")
+func RestoreOriginalConfigs() error {
+    var restoredFiles []string
+    var failedFiles []string
 
-    configs := []string{
-        "/etc/resolv.conf",
-        "/etc/tor/torrc",
-        "/etc/privoxy/config",
-        "/etc/squid/squid.conf",
-        "/etc/dnsmasq.conf",
-        "/etc/dhcp/dhclient.conf",
+    backups := []ConfigBackup{
+        {OriginalPath: "/etc/resolv.conf", BackupPath: "/etc/resolv.conf.bak_afr", ServiceName: "systemd-resolved", RestartCmd: "systemctl restart systemd-resolved"},
+        {OriginalPath: "/etc/tor/torrc", BackupPath: "/etc/tor/torrc.bak_afr", ServiceName: "tor", RestartCmd: "systemctl restart tor"},
+        {OriginalPath: "/etc/privoxy/config", BackupPath: "/etc/privoxy/config.bak_afr", ServiceName: "privoxy", RestartCmd: "systemctl restart privoxy"},
+        {OriginalPath: "/etc/squid/squid.conf", BackupPath: "/etc/squid/squid.conf.bak_afr", ServiceName: "squid", RestartCmd: "systemctl restart squid"},
+        {OriginalPath: "/etc/dnsmasq.conf", BackupPath: "/etc/dnsmasq.conf.bak_afr", ServiceName: "dnsmasq", RestartCmd: "systemctl restart dnsmasq"},
+        {OriginalPath: "/etc/dhcp/dhclient.conf", BackupPath: "/etc/dhcp/dhclient.conf.bak_afr", ServiceName: "dhclient", RestartCmd: "systemctl restart networking"},
     }
 
-    for _, config := range configs {
-        if _, err := os.Stat(config); err == nil {
-            backup := config + ".backup_torsocks"
-            if _, err := os.Stat(backup); os.IsNotExist(err) {
-                if err := exec.Command("cp", config, backup).Run(); err != nil {
-                    return fmt.Errorf("failed to backup %s: %v", config, err)
-                }
-                Notify(NOTIFY_SUCCESS, fmt.Sprintf("Backed up %s", filepath.Base(config)))
-            }
+    for _, backup := range backups {
+        fmt.Printf("%s[+] Restoring %s...%s\n", bcolors.BrightWhite, filepath.Base(backup.OriginalPath), bcolors.Endc)
+        if err := restoreSingleConfig(backup); err != nil {
+            fmt.Printf("%s[!] Failed: %v%s\n", bcolors.BrightRed, err, bcolors.Endc)
+            failedFiles = append(failedFiles, filepath.Base(backup.OriginalPath))
+        } else {
+            fmt.Printf("%s[+] Restored %s completed ...%s\n", bcolors.BrightGreen, filepath.Base(backup.OriginalPath), bcolors.Endc)
+            restoredFiles = append(restoredFiles, filepath.Base(backup.OriginalPath))
         }
+        time.Sleep(200 * time.Millisecond)
     }
+
+    if err := removeProxyEnv(); err != nil {
+        fmt.Printf("%s[!] Failed to remove proxy env: %v%s\n", bcolors.BrightYellow, err, bcolors.Endc)
+    }
+    if err := restartModifiedServices(); err != nil {
+        fmt.Printf("%s[!] Failed to restart services: %v%s\n", bcolors.BrightYellow, err, bcolors.Endc)
+    }
+
+    fmt.Printf(`
+  %s Restored%s : %s%d%s files
+  %s Failed%s   : %s%d%s files
+
+`, bcolors.Green, bcolors.Endc, bcolors.Cyan, len(restoredFiles), bcolors.Endc,
+        bcolors.Red, bcolors.Endc, bcolors.Cyan, len(failedFiles), bcolors.Endc)
+
+    if len(failedFiles) > 0 {
+        return fmt.Errorf("Failed to restore %d files", len(failedFiles))
+    }
+    fmt.Printf("%s[+] Original configurations restored ...%s\n", bcolors.BrightGreen, bcolors.Endc)
     return nil
 }

@@ -743,7 +743,7 @@ func africanaManual(Function string, args ...interface{}) {
 
 func Genesis() {
     if len(os.Args) < 2 {
-         scriptures.Verse(); utils.InitiLize(); setups.CheckTools(); banners.GraphicsTinny(); banners.GraphicsIntro(); africanaManualMode()
+        scriptures.Verse(); utils.InitiLize(); setups.CheckTools(); banners.GraphicsTinny(); banners.GraphicsIntro(); africanaManualMode()
         return
     }
 

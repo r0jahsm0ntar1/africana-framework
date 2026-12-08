@@ -2,9 +2,11 @@
 
 package setups
 
-import(
+import (
     "os"
+    "io"
     "fmt"
+    "sync"
     "time"
     "menus"
     "utils"
@@ -20,10 +22,10 @@ import(
 )
 
 var (
-    Function string
-    interruptFlag bool
+    Function             string
+    interruptFlag        bool
     pendingPythonModules map[string]string
-    cachedMissingModules map[string]string
+    skipToolInstallInUpdate bool
 )
 
 var pythonImportToPackageMap = map[string]string{
@@ -37,6 +39,24 @@ type stringMatcher struct {
     names  []string
     action func()
 }
+
+var toolCategories = []struct {
+    key  string
+    name string
+    get  func() map[string]string
+}{
+    {"system", "system", func() map[string]string { return systemTools }},
+    {"security", "security", func() map[string]string { return securityTools }},
+    {"discovery", "project discovery", func() map[string]string { return projectDiscoveryTools }},
+    {"python", "python", func() map[string]string { return pythonModules }},
+}
+
+var (
+    upsentOnce   sync.Once
+    upsentCache  map[string]map[string]string
+    pipListOnce  sync.Once
+    pipListCache map[string]bool
+)
 
 var linuxTaskMap = map[string]func(){
     "kali":    LinuxSetups,
@@ -54,9 +74,9 @@ var (
         "default-jdk":                  "default-jdk",
         "aircrack-ng":                  "aircrack-ng",
         "build-essential":              "build-essential",
+        "bettercap":                    "bettercap",
         "checkinstall":                 "checkinstall",
         "cowpatty":                     "cowpatty",
-        "dhcpd":                        "dhcpd",
         "dnsmasq":                      "dnsmasq",
         "docker.io":                    "docker.io",
         "dsniff":                       "dsniff",
@@ -64,9 +84,10 @@ var (
         "gawk":                         "gawk",
         "gcc":                          "gcc",
         "gdb":                          "gdb",
+        "dhcpd":                        "isc-dhcp-server",
         "isc-dhcp-client":              "isc-dhcp-client",
-        "libpostal_data":               "libpostal_data",
-        //"github-desktop":             "github-desktop",
+        "libpostal-data":               "libpostal-data",
+        "github-desktop":               "github-desktop",
         "golang-go":                    "golang-go",
         "gstreamer1.0-libav":           "gstreamer1.0-libav",
         "gunzip":                       "gunzip",
@@ -123,7 +144,7 @@ var (
         "tmux":                         "tmux",
         "tor":                          "tor",
         "uuid-dev":                     "uuid-dev",
-        //"wine32":                       "wine32:i386",
+        "wine32":                       "wine32:i386",
         "xterm":                        "xterm",
         "zlib1g-dev":                   "zlib1g-dev",
         "zsh":                          "zsh",
@@ -179,130 +200,131 @@ var (
     }
 
     pythonModules = map[string]string{
-        "tld":                         "tld",
-        "bs4":                         "beautifulsoup4",
-        "six":                         "six",
-        "jwt":                         "pyjwt",
-        "idna":                        "idna",
-        "cmd2":                        "cmd2",
-        "pipx":                        "pipx",
-        "tqdm":                        "tqdm",
-        "lxml":                        "lxml",
-        "fire":                        "fire",
-        "wget":                        "wget",
-        "urwid":                       "urwid",
-        "ping3":                       "ping3",
-        "emoji":                       "emoji",
-        "flask":                       "flask",
-        "regex":                       "regex",
-        "numpy":                       "numpy",
-        "scapy":                       "scapy",
-        "updog":                       "updog",
-        "PyQt5":                       "PyQt5",
-        "exrex":                       "exrex",
-        "dnslib":                      "dnslib",
-        "psutil":                      "psutil",
-        "PyPDF2":                      "PyPDF2",
-        "loguru":                      "loguru",
-        "future":                      "future",
-        "pycurl":                      "pycurl",
-        "ipaddr":                      "ipaddr",
-        "flake8":                      "flake8",
-        "py3DNS":                      "py3dns",
-        "pproxy":                      "pproxy",
-        "shodan":                      "shodan",
-        "Pillow":                      "Pillow",
-        "PyYAML":                      "pyyaml",
-        "pynput":                      "pynput",
-        "pandas":                      "pandas",
-        "google":                      "google",
-        "dhcplib":                     "dhcplib",
-        "aioquic":                     "aioquic",
-        "pathlib":                     "pathlib",
-        "treelib":                     "treelib",
-        "chardet":                     "chardet",
-        "certifi":                     "certifi",
-        "asyncio":                     "asyncio",
-        "aiohttp":                     "aiohttp",
-        "colored":                     "colored",
-        "pyngrok":                     "pyngrok",
-        "blessed":                     "blessed",
-        "urllib3":                     "urllib3",
-        "netaddr":                     "netaddr",
-        "PySocks":                     "PySocks",
-        "ipython":                     "ipython",
-        "aiofiles":                    "aiofiles",
-        "tabulate":                    "tabulate",
-        "pwntools":                    "pwntools",
-        "pyfiglet":                    "pyfiglet",
-        "pydantic":                    "pydantic",
-        "impacket":                    "impacket",
-        "paramiko":                    "paramiko",
-        "rgbprint":                    "rgbprint",
-        "requests":                    "requests",
-        "selenium":                    "selenium",
-        "colorama":                    "colorama",
-        "argparse":                    "argparse",
-        "colorlog":                    "colorlog",
-        "soupsieve":                   "soupsieve",
-        "dnspython":                   "dnspython",
-        "netifaces":                   "netifaces",
-        "termcolor":                   "termcolor",
-        "pyOpenSSL":                   "pyOpenSSL",
-        "texttable":                   "texttable",
-        "enlighten":                   "enlighten",
-        "GitPython":                   "GitPython",
-        "ansi2html":                   "ansi2html",
-        "legacy-cgi":                  "legacy-cgi",
-        "tldextract":                  "tldextract",
-        "validators":                  "validators",
-        "SQLAlchemy":                  "SQLAlchemy",
-        "gnureadline":                 "gnureadline",
-        "prettytable":                 "prettytable",
-        "pyreadline3":                 "pyreadline3",
-        "pyshorteners":                "pyshorteners",
-        "cryptography":                "cryptography",
-        "minikerberos":                "minikerberos",
-        "pycryptodome":                "pycryptodome",
-        "flask_restful":               "flask-restful",
-        "humanfriendly":               "humanfriendly",
-        "pycryptodomex":               "pycryptodomex",
-        "beautifulsoup4":              "beautifulsoup4",
-        "python-libnmap":              "python-libnmap",
-        "win32_setctime":              "win32-setctime",
-        "fake-useragent":              "fake-useragent",
-        "isc_dhcp_leases":             "isc_dhcp_leases",
-        "python-Wappalyzer":           "python-Wappalyzer",
-        "virtualenvwrapper":           "virtualenvwrapper",
-        "terminable_thread":           "terminable_thread",
+        "tld":                          "tld",
+        "bs4":                          "beautifulsoup4",
+        "six":               "six",
+        "jwt":               "pyjwt",
+        "idna":              "idna",
+        "cmd2":              "cmd2",
+        "pipx":              "pipx",
+        "tqdm":              "tqdm",
+        "lxml":              "lxml",
+        "fire":              "fire",
+        "wget":              "wget",
+        "urwid":             "urwid",
+        "ping3":             "ping3",
+        "emoji":             "emoji",
+        "flask":             "flask",
+        "regex":             "regex",
+        "numpy":             "numpy",
+        "scapy":             "scapy",
+        "updog":             "updog",
+        "PyQt5":             "PyQt5",
+        "exrex":             "exrex",
+        "dnslib":            "dnslib",
+        "psutil":            "psutil",
+        "PyPDF2":            "PyPDF2",
+        "loguru":            "loguru",
+        "future":            "future",
+        "pycurl":            "pycurl",
+        "ipaddr":            "ipaddr",
+        "flake8":            "flake8",
+        "py3DNS":            "py3dns",
+        "pproxy":            "pproxy",
+        "shodan":            "shodan",
+        "Pillow":            "Pillow",
+        "PyYAML":            "pyyaml",
+        "pynput":            "pynput",
+        "pandas":            "pandas",
+        "google":            "google",
+        "dhcplib":           "dhcplib",
+        "aioquic":           "aioquic",
+        "pathlib":           "pathlib",
+        "treelib":           "treelib",
+        "chardet":           "chardet",
+        "certifi":           "certifi",
+        "asyncio":           "asyncio",
+        "aiohttp":           "aiohttp",
+        "colored":           "colored",
+        "pyngrok":           "pyngrok",
+        "blessed":           "blessed",
+        "urllib3":           "urllib3",
+        "netaddr":           "netaddr",
+        "PySocks":           "PySocks",
+        "ipython":           "ipython",
+        "aiofiles":          "aiofiles",
+        "tabulate":          "tabulate",
+        "pwntools":          "pwntools",
+        "pyfiglet":          "pyfiglet",
+        "pydantic":          "pydantic",
+        "impacket":          "impacket",
+        "paramiko":          "paramiko",
+        "rgbprint":          "rgbprint",
+        "requests":          "requests",
+        "selenium":          "selenium",
+        "colorama":          "colorama",
+        "argparse":          "argparse",
+        "colorlog":          "colorlog",
+        "soupsieve":         "soupsieve",
+        "dnspython":         "dnspython",
+        "netifaces":         "netifaces",
+        "termcolor":         "termcolor",
+        "pyOpenSSL":         "pyOpenSSL",
+        "texttable":         "texttable",
+        "enlighten":         "enlighten",
+        "GitPython":         "GitPython",
+        "ansi2html":         "ansi2html",
+        "legacy-cgi":        "legacy-cgi",
+        "tldextract":        "tldextract",
+        "validators":        "validators",
+        "SQLAlchemy":        "SQLAlchemy",
+        "gnureadline":       "gnureadline",
+        "prettytable":       "prettytable",
+        "pyreadline3":       "pyreadline3",
+        "pyshorteners":      "pyshorteners",
+        "cryptography":      "cryptography",
+        "minikerberos":      "minikerberos",
+        "pycryptodome":      "pycryptodome",
+        "flask_restful":     "flask-restful",
+        "humanfriendly":     "humanfriendly",
+        "pycryptodomex":     "pycryptodomex",
+        "beautifulsoup4":    "beautifulsoup4",
+        "python-libnmap":    "python-libnmap",
+        "win32_setctime":    "win32-setctime",
+        "fake-useragent":    "fake-useragent",
+        "isc_dhcp_leases":   "isc_dhcp_leases",
+        "python-Wappalyzer": "python-Wappalyzer",
+        "virtualenvwrapper": "virtualenvwrapper",
+        "terminable_thread": "terminable_thread",
     }
 )
 
 func getPackageName(tool, pkg string) string {
     if utils.DetectAndroid() {
         androidPackages := map[string]string{
-            "golang-go":                    "golang",
-            "python3":                      "python",
-            "python3-pip":                  "python-pip",
-            "python3-dev":                  "python",
-            "python3-venv":                 "python",
-            "git":                          "git",
-            "curl":                         "curl",
-            "wget":                         "wget",
-            "nmap":                         "nmap",
-            "aircrack-ng":                  "aircrack-ng",
-            "hydra":                        "hydra",
-            "sqlmap":                       "sqlmap",
-            "nikto":                        "nikto",
-            "gobuster":                     "gobuster",
-            "net-tools":                    "net-tools",
-            "dnsutils":                     "dnsutils",
-            "build-essential":              "clang",
-            "gcc":                          "clang",
-            "make":                         "make",
-            "libpcap-dev":                  "libpcap",
-            "libssl-dev":                   "openssl",
-            "zlib1g-dev":                   "zlib",
+            "golang-go":       "golang",
+            "python3":         "python",
+            "python3-pip":     "python-pip",
+            "python3-dev":     "python",
+            "python3-venv":    "python",
+            "git":             "git",
+            "curl":            "curl",
+            "wget":            "wget",
+            "nmap":            "nmap",
+            "aircrack-ng":     "aircrack-ng",
+            "hydra":           "hydra",
+            "sqlmap":          "sqlmap",
+            "nikto":           "nikto",
+            "gobuster":        "gobuster",
+            "net-tools":       "net-tools",
+            "dnsutils":        "dnsutils",
+            "build-essential": "clang",
+            "gcc":             "clang",
+            "make":            "make",
+            "cmake":           "cmake",
+            "libpcap-dev":     "libpcap",
+            "libssl-dev":      "openssl",
+            "zlib1g-dev":      "zlib",
         }
         if androidPkg, exists := androidPackages[pkg]; exists {
             return androidPkg
@@ -312,105 +334,100 @@ func getPackageName(tool, pkg string) string {
 
     if utils.IsArchLinux() {
         archPackages := map[string]string{
-
-            "aha":                          "aha",
-            "aircrack-ng":                  "aircrack-ng",
-            "build-essential":              "base-devel",
-            "checkinstall":                 "checkinstall",
-            "cowpatty":                     "cowpatty",
-            "dhcpd":                        "dhcp",
-            "dnsmasq":                      "dnsmasq",
-            "docker.io":                    "docker",
-            "dsniff":                       "dsniff",
-            "ftp":                          "inetutils",
-            "gawk":                         "gawk",
-            "gcc":                          "gcc",
-            "gdb":                          "gdb",
-            //"github-desktop":               "github-desktop",
-            "golang-go":                    "go",
-            "gstreamer1.0-libav":           "gst-libav",
-            "gunzip":                       "gzip",
-            "hostapd":                      "hostapd",
-            "hydra":                        "hydra",
-            "iptables":                     "iptables",
-            "jq":                           "jq",
-            "lcov":                         "lcov",
-            "libbz2-dev":                   "bzip2",
-            "libc6-dev":                    "glibc",
-            "libffi-dev":                   "libffi",
-            "libgdbm-compat-dev":           "gdbm",
-            "libgdbm-dev":                  "gdbm",
-            "libgeoip-dev":                 "geoip",
-            "libgeoip1t64":                 "geoip",
-            "liblzma-dev":                  "xz",
-            "libncurses-dev":               "ncurses",
-            "libpcap-dev":                  "libpcap",
-            "libreadline-dev":              "readline",
-            "libsqlite3-dev":               "sqlite",
-            "libssl-dev":                   "openssl",
-            "lighttpd":                     "lighttpd",
-            "macchanger":                   "macchanger",
-            "mdk3":                         "mdk3",
-            "mdk4":                         "mdk4",
-            "mousepad":                     "mousepad",
-            "ncat":                         "nmap",
-            "net-tools":                    "net-tools",
-            "nmap":                         "nmap",
-            "npm":                          "npm",
-            "openssh-client":               "openssh",
-            "openssh-server":               "openssh",
-            "openssl":                      "openssl",
-            "php-cgi":                      "php",
-            "pkg-config":                   "pkgconf",
-            "playit":                       "playit",
-            "powershell":                   "powershell",
-            "privoxy":                      "privoxy",
-            "python3":                      "python",
-            "python3-dev":                  "python",
-            "python3-geoip":                "python-geoip",
-            "python3-pip":                  "python-pip",
-            "python3-pycurl":               "python-pycurl",
-            "python3-requests":             "python-requests",
-            "python3-scapy":                "python-scapy",
-            "python3-venv":                 "python",
-            "python3-whois":                "python-whois",
-            "python-dev-is-python3":        "python",
-            "python3-tk":                   "python3-tk",
-            "rfkill":                       "util-linux",
-            "rlwrap":                       "rlwrap",
-            "squid":                        "squid",
-            "tk-dev":                       "tk",
-            "tmux":                         "tmux",
-            "tor":                          "tor",
-            "uuid-dev":                     "util-linux",
-            //"wine32":                       "wine",
-            "xterm":                        "xterm",
-            "zlib1g-dev":                   "zlib",
-            "zsh":                          "zsh",
-                        /*Security tools*/
-            "airgeddon":                    "airgeddon",
-            "commix":                       "commix",
-            "dnsenum":                      "dnsenum",
-            "dnsrecon":                     "dnsrecon",
-            "findomain":                    "findomain",
-            "gobuster":                     "gobuster",
-            "gophish":                      "gophish",
-            "massdns":                      "massdns",
-            "metasploit-framework":         "metasploit",
-            "netexec":                      "netexec",
-            "nikto":                        "nikto",
-            "smbmap":                       "smbmap",
-            "sqlmap":                       "sqlmap",
-            "sslscan":                      "sslscan",
-            "uniscan":                      "uniscan",
-            "wapiti":                       "wapiti",
-            "whatweb":                      "whatweb",
-            "wifipumpkin3":                 "wifipumpkin3",
-            "wifite":                       "wifite",
-            "xsser":                        "xsser",
-            "amass":                        "amass",
+            "aha":                    "aha",
+            "aircrack-ng":            "aircrack-ng",
+            "build-essential":        "base-devel",
+            "checkinstall":           "checkinstall",
+            "cowpatty":               "cowpatty",
+            "dhcpd":                  "isc-dhcp-server",
+            "dnsmasq":                "dnsmasq",
+            "docker.io":              "docker",
+            "dsniff":                 "dsniff",
+            "ftp":                    "inetutils",
+            "gawk":                   "gawk",
+            "gcc":                    "gcc",
+            "gdb":                    "gdb",
+            "golang-go":              "go",
+            "gstreamer1.0-libav":     "gst-libav",
+            "gunzip":                 "gzip",
+            "hostapd":                "hostapd",
+            "hydra":                  "hydra",
+            "iptables":               "iptables",
+            "jq":                     "jq",
+            "lcov":                   "lcov",
+            "libbz2-dev":             "bzip2",
+            "libc6-dev":              "glibc",
+            "libffi-dev":             "libffi",
+            "libgdbm-compat-dev":     "gdbm",
+            "libgdbm-dev":            "gdbm",
+            "libgeoip-dev":           "geoip",
+            "libgeoip1t64":           "geoip",
+            "liblzma-dev":            "xz",
+            "libncurses-dev":         "ncurses",
+            "libpcap-dev":            "libpcap",
+            "libreadline-dev":        "readline",
+            "libsqlite3-dev":         "sqlite",
+            "libssl-dev":             "openssl",
+            "lighttpd":               "lighttpd",
+            "macchanger":             "macchanger",
+            "mdk3":                   "mdk3",
+            "mdk4":                   "mdk4",
+            "mousepad":               "mousepad",
+            "ncat":                   "nmap",
+            "net-tools":              "net-tools",
+            "nmap":                   "nmap",
+            "npm":                    "npm",
+            "openssh-client":         "openssh",
+            "openssh-server":         "openssh",
+            "openssl":                "openssl",
+            "php-cgi":                "php",
+            "pkg-config":             "pkgconf",
+            "playit":                 "playit",
+            "powershell":             "powershell",
+            "privoxy":                "privoxy",
+            "python3":                "python",
+            "python3-dev":            "python",
+            "python3-geoip":          "python-geoip",
+            "python3-pip":            "python-pip",
+            "python3-pycurl":         "python-pycurl",
+            "python3-requests":       "python-requests",
+            "python3-scapy":          "python-scapy",
+            "python3-venv":           "python",
+            "python3-whois":          "python-whois",
+            "python-dev-is-python3":  "python",
+            "python3-tk":             "python3-tk",
+            "rfkill":                 "util-linux",
+            "rlwrap":                 "rlwrap",
+            "squid":                  "squid",
+            "tk-dev":                 "tk",
+            "tmux":                   "tmux",
+            "tor":                    "tor",
+            "uuid-dev":               "util-linux",
+            "xterm":                  "xterm",
+            "zlib1g-dev":             "zlib",
+            "zsh":                    "zsh",
+            "airgeddon":              "airgeddon",
+            "commix":                 "commix",
+            "dnsenum":                "dnsenum",
+            "dnsrecon":               "dnsrecon",
+            "findomain":              "findomain",
+            "gobuster":               "gobuster",
+            "gophish":                "gophish",
+            "massdns":                "massdns",
+            "metasploit-framework":   "metasploit",
+            "netexec":                "netexec",
+            "nikto":                  "nikto",
+            "smbmap":                 "smbmap",
+            "sqlmap":                 "sqlmap",
+            "sslscan":                "sslscan",
+            "uniscan":                "uniscan",
+            "wapiti":                 "wapiti",
+            "whatweb":                "whatweb",
+            "wifipumpkin3":           "wifipumpkin3",
+            "wifite":                 "wifite",
+            "xsser":                  "xsser",
+            "amass":                  "amass",
         }
-        
         if archPkg, exists := archPackages[pkg]; exists {
             return archPkg
         }
@@ -422,30 +439,30 @@ func getPackageName(tool, pkg string) string {
 func getPythonModuleName(tool, pkg string) string {
     if utils.DetectAndroid() {
         androidPythonModules := map[string]string{
-            "requests":      "requests",
-            "colorama":      "colorama",
-            "tqdm":          "tqdm",
-            "scapy":         "scapy",
-            "psutil":        "psutil",
-            "pandas":        "pandas",
-            "numpy":         "numpy",
-            "flask":         "flask",
-            "paramiko":      "paramiko",
-            "cryptography":  "cryptography",
-            "pycryptodome":  "pycryptodome",
+            "requests":       "requests",
+            "colorama":       "colorama",
+            "tqdm":           "tqdm",
+            "scapy":          "scapy",
+            "psutil":         "psutil",
+            "pandas":         "pandas",
+            "numpy":          "numpy",
+            "flask":          "flask",
+            "paramiko":       "paramiko",
+            "cryptography":   "cryptography",
+            "pycryptodome":   "pycryptodome",
             "beautifulsoup4": "beautifulsoup4",
-            "lxml":          "lxml",
-            "urllib3":       "urllib3",
-            "certifi":       "certifi",
-            "chardet":       "chardet",
-            "idna":          "idna",
-            "six":           "six",
-            "PyYAML":        "pyyaml",
-            "netaddr":       "netaddr",
-            "dnspython":     "dnspython",
-            "netifaces":     "netifaces",
-            "termcolor":     "termcolor",
-            "colorlog":      "colorlog",
+            "lxml":           "lxml",
+            "urllib3":        "urllib3",
+            "certifi":        "certifi",
+            "chardet":        "chardet",
+            "idna":           "idna",
+            "six":            "six",
+            "PyYAML":         "pyyaml",
+            "netaddr":        "netaddr",
+            "dnspython":      "dnspython",
+            "netifaces":      "netifaces",
+            "termcolor":      "termcolor",
+            "colorlog":       "colorlog",
         }
         if androidPkg, exists := androidPythonModules[pkg]; exists {
             return androidPkg
@@ -529,7 +546,6 @@ func SetupsLauncher() {
 
 func executeCommand(cmd string) bool {
     commandGroups := []stringMatcher{
-
         {[]string{"? info", "h info", "help info"}, menus.HelpInfo},
         {[]string{"v", "version"}, banners.Version},
         {[]string{"s", "sleep"}, utils.Sleep},
@@ -556,36 +572,36 @@ func executeCommand(cmd string) bool {
 
         {[]string{"info"}, menus.HelpInfoSetups},
         {[]string{"m", "menu"}, menus.MenuOne},
-        {[]string{"option", "options", "show option", "show options"}, func() {menus.SetupsOptions(utils.Distro, Function)}},
+        {[]string{"option", "options", "show option", "show options"}, func() { menus.SetupsOptions(utils.Distro, Function) }},
         {[]string{"func", "funcs", "functions", "show func", "list funcs", "show funcs", "show function", "list function", "list functions", "show functions", "module", "modules", "list module", "show module", "list modules", "show modules", "show all", "list all"}, menus.ListSetupsFunction},
         {[]string{"distro", "distros", "list distro", "list distros", "show distro", "show distros"}, menus.ListSetupsDistros},
 
-        {[]string{"1", "run 1", "use 1", "exec 1", "start 1", "launch 1", "exploit 1", "execute 1", "run kali", "use kali", "exec kali", "start kali", "launch kali", "exploit kali", "execute kali"}, func() {SetupsFunction(Function, "kali")}},
-        {[]string{"? 1", "info 1", "help 1", "kali", "info kali", "help kali"}, func() {menus.HelpInfoKali(utils.Distro, Function)}},
+        {[]string{"1", "run 1", "use 1", "exec 1", "start 1", "launch 1", "exploit 1", "execute 1", "run kali", "use kali", "exec kali", "start kali", "launch kali", "exploit kali", "execute kali"}, func() { SetupsFunction(Function, "kali") }},
+        {[]string{"? 1", "info 1", "help 1", "kali", "info kali", "help kali"}, func() { menus.HelpInfoKali(utils.Distro, Function) }},
 
-        {[]string{"2", "run 2", "use 2", "exec 2", "start 2", "launch 2", "exploit 2", "execute 2", "run ubuntu", "use ubuntu", "exec ubuntu", "start ubuntu", "launch ubuntu", "exploit ubuntu", "execute ubuntu"}, func() {SetupsFunction(Function, "ubuntu")}},
-        {[]string{"? 2", "info 2", "help 2", "ubuntu", "info ubuntu", "help ubuntu"}, func() {menus.HelpInfoUbuntu(utils.Distro, Function)}},
+        {[]string{"2", "run 2", "use 2", "exec 2", "start 2", "launch 2", "exploit 2", "execute 2", "run ubuntu", "use ubuntu", "exec ubuntu", "start ubuntu", "launch ubuntu", "exploit ubuntu", "execute ubuntu"}, func() { SetupsFunction(Function, "ubuntu") }},
+        {[]string{"? 2", "info 2", "help 2", "ubuntu", "info ubuntu", "help ubuntu"}, func() { menus.HelpInfoUbuntu(utils.Distro, Function) }},
 
-        {[]string{"3", "run 3", "use 3", "exec 3", "start 3", "launch 3", "exploit 3", "execute 3", "run arch", "use arch", "exec arch", "start arch", "launch arch", "exploit arch", "execute arch"}, func() {SetupsFunction(Function, "arch")}},
-        {[]string{"? 3", "info 3", "help 3", "arch", "info arch", "help arch"}, func() {menus.HelpInfoArch(utils.Distro, Function)}},
+        {[]string{"3", "run 3", "use 3", "exec 3", "start 3", "launch 3", "exploit 3", "execute 3", "run arch", "use arch", "exec arch", "start arch", "launch arch", "exploit arch", "execute arch"}, func() { SetupsFunction(Function, "arch") }},
+        {[]string{"? 3", "info 3", "help 3", "arch", "info arch", "help arch"}, func() { menus.HelpInfoArch(utils.Distro, Function) }},
 
-        {[]string{"4", "run 4", "use 4", "exec 4", "start 4", "launch 4", "exploit 4", "execute 4", "run macos", "use macos", "exec macos", "start macos", "launch macos", "exploit macos", "execute macos"}, func() {SetupsFunction(Function, "macos")}},
-        {[]string{"? 4", "info 4", "help 4", "macos", "info macos", "help macos"}, func() {menus.HelpInfoMacos(utils.Distro, Function)}},
+        {[]string{"4", "run 4", "use 4", "exec 4", "start 4", "launch 4", "exploit 4", "execute 4", "run macos", "use macos", "exec macos", "start macos", "launch macos", "exploit macos", "execute macos"}, func() { SetupsFunction(Function, "macos") }},
+        {[]string{"? 4", "info 4", "help 4", "macos", "info macos", "help macos"}, func() { menus.HelpInfoMacos(utils.Distro, Function) }},
 
-        {[]string{"5", "run 5", "use 5", "exec 5", "start 5", "launch 5", "exploit 5", "execute 5", "run android", "use android", "exec android", "start android", "launch android", "exploit android", "execute android"}, func() {SetupsFunction(Function, "android")}},
-        {[]string{"? 5", "info 5", "help 5", "android", "info android", "help android"}, func() {menus.HelpInfoAndroid(utils.Distro, Function)}},
+        {[]string{"5", "run 5", "use 5", "exec 5", "start 5", "launch 5", "exploit 5", "execute 5", "run android", "use android", "exec android", "start android", "launch android", "exploit android", "execute android"}, func() { SetupsFunction(Function, "android") }},
+        {[]string{"? 5", "info 5", "help 5", "android", "info android", "help android"}, func() { menus.HelpInfoAndroid(utils.Distro, Function) }},
 
-        {[]string{"6", "run 6", "use 6", "exec 6", "start 6", "launch 6", "exploit 6", "execute 6", "run windows", "use windows", "exec windows", "start windows", "launch windows", "exploit windows", "execute windows"}, func() {SetupsFunction(Function, "windows")}},
-        {[]string{"? 6", "info 6", "help 6", "windows", "info windows", "help windows"}, func() {menus.HelpInfoWindows(utils.Distro, Function)}},
+        {[]string{"6", "run 6", "use 6", "exec 6", "start 6", "launch 6", "exploit 6", "execute 6", "run windows", "use windows", "exec windows", "start windows", "launch windows", "exploit windows", "execute windows"}, func() { SetupsFunction(Function, "windows") }},
+        {[]string{"? 6", "info 6", "help 6", "windows", "info windows", "help windows"}, func() { menus.HelpInfoWindows(utils.Distro, Function) }},
 
-        {[]string{"7", "run 7", "use 7", "exec 7", "start 7", "launch 7", "exploit 7", "execute 7", "run update", "use update", "exec update", "start update", "launch update", "exploit update", "execute update"}, func() {SetupsFunction("update", utils.Distro)}},
-        {[]string{"? 7", "info 7", "help 7", "update", "info update", "help update"}, func() {menus.HelpInfoUpdate(utils.Distro, Function)}},
+        {[]string{"7", "run 7", "use 7", "exec 7", "start 7", "launch 7", "exploit 7", "execute 7", "run update", "use update", "exec update", "start update", "launch update", "exploit update", "execute update"}, func() { SetupsFunction("update", utils.Distro) }},
+        {[]string{"? 7", "info 7", "help 7", "update", "info update", "help update"}, func() { menus.HelpInfoUpdate(utils.Distro, Function) }},
 
-        {[]string{"8", "run 8", "use 8", "exec 8", "start 8", "launch 8", "exploit 8", "execute 8", "run repair", "use repair", "exec repair", "start repair", "launch repair", "exploit repair", "execute repair"}, func() {SetupsFunction("repair", utils.Distro)}},
-        {[]string{"? 8", "info 8", "help 8", "repair", "info repair", "help repair"}, func() {menus.HelpInfoRepair(utils.Distro, Function)}},
+        {[]string{"8", "run 8", "use 8", "exec 8", "start 8", "launch 8", "exploit 8", "execute 8", "run repair", "use repair", "exec repair", "start repair", "launch repair", "exploit repair", "execute repair"}, func() { SetupsFunction("repair", utils.Distro) }},
+        {[]string{"? 8", "info 8", "help 8", "repair", "info repair", "help repair"}, func() { menus.HelpInfoRepair(utils.Distro, Function) }},
 
-        {[]string{"9", "run 9", "use 9", "exec 9", "start 9", "launch 9", "exploit 9", "execute 9", "run uninstall", "use uninstall", "exec uninstall", "start uninstall", "launch uninstall", "exploit uninstall", "execute uninstall"}, func() {SetupsFunction("uninstall", utils.Distro)}},
-        {[]string{"? 9", "info 9", "help 9", "uninstall", "info uninstall", "help uninstall"}, func() {menus.HelpInfoUninstall(utils.Distro, Function)}},
+        {[]string{"9", "run 9", "use 9", "exec 9", "start 9", "launch 9", "exploit 9", "execute 9", "run uninstall", "use uninstall", "exec uninstall", "start uninstall", "launch uninstall", "exploit uninstall", "execute uninstall"}, func() { SetupsFunction("uninstall", utils.Distro) }},
+        {[]string{"? 9", "info 9", "help 9", "uninstall", "info uninstall", "help uninstall"}, func() { menus.HelpInfoUninstall(utils.Distro, Function) }},
 
         {[]string{"10", "run 10", "use 10", "exec 10", "start 10", "launch 10", "exploit 10", "execute 10", "run verses", "use verses", "exec verses", "start verses", "launch verses", "exploit verses", "execute verses"}, scriptures.ScriptureNarrators},
         {[]string{"? 10", "verses", "info 10", "help 10", "info verses", "help verses"}, menus.HelpInfoVerses},
@@ -610,49 +626,20 @@ func handleSetCommand(parts []string) {
     }
     key, value := parts[1], parts[2]
     setValues := map[string]*string{
-
-      "func": &Function,
-      "funcs": &Function,
-      "module": &Function,
-      "ssid": &utils.Ssid,
-      "iface": &utils.IFace,
-      "mode": &utils.NeMode,
-      "function": &Function,
-      "lhost": &utils.LHost,
-      "lport": &utils.LPort,
-      "hport": &utils.HPort,
-      "rhost": &utils.RHost,
-      "rhosts": &utils.RHost,
-      "functions": &Function,
-      "target": &utils.RHost,
-      "distro": &utils.Distro,
-      "targets": &utils.RHost,
-      "proxy": &utils.Proxies,
-      "script": &utils.Script,
-      "name": &utils.BeefName,
-      "interface": &utils.IFace,
-      "build": &utils.BuildName,
-      "proxies": &utils.Proxies,
-      "passwd": &utils.BeefPass,
-      "gateway": &utils.GateWay,
-      "fakedns": &utils.FakeDns,
-      "spoofer": &utils.Spoofer,
-      "toolsdir": &utils.ToolsDir,
-      "ddosmode": &utils.DDosMode,
-      "recondir": &utils.ReconDir,
-      "password": &utils.PassWord,
-      "protocol": &utils.Protocol,
-      "listener": &utils.Listener,
-      "output": &utils.SetupsLogs,
-      "wordlist": &utils.WordsList,
-      "listeners": &utils.Listener,
-      "venvname": &utils.VenvName,
-      "innericon": &utils.InnerIcon,
-      "outericon": &utils.OuterIcon,
-      "buildname": &utils.BuildName,
-      "outputlog": &utils.SetupsLogs,
-      "obfuscator": &utils.Obfuscator,
-      "outputlogs": &utils.SetupsLogs,
+        "func": &Function, "funcs": &Function, "module": &Function,
+        "ssid": &utils.Ssid, "iface": &utils.IFace, "mode": &utils.NeMode,
+        "function": &Function, "lhost": &utils.LHost, "lport": &utils.LPort,
+        "hport": &utils.HPort, "rhost": &utils.RHost, "rhosts": &utils.RHost,
+        "functions": &Function, "target": &utils.RHost, "distro": &utils.Distro,
+        "targets": &utils.RHost, "proxy": &utils.Proxies, "script": &utils.Script,
+        "name": &utils.BeefName, "interface": &utils.IFace, "build": &utils.BuildName,
+        "proxies": &utils.Proxies, "passwd": &utils.BeefPass, "gateway": &utils.GateWay,
+        "fakedns": &utils.FakeDns, "spoofer": &utils.Spoofer, "toolsdir": &utils.ToolsDir,
+        "ddosmode": &utils.DDosMode, "recondir": &utils.ReconDir, "password": &utils.PassWord,
+        "protocol": &utils.Protocol, "listener": &utils.Listener, "output": &utils.SetupsLogs,
+        "wordlist": &utils.WordsList, "listeners": &utils.Listener, "venvname": &utils.VenvName,
+        "innericon": &utils.InnerIcon, "outericon": &utils.OuterIcon, "buildname": &utils.BuildName,
+        "outputlog": &utils.SetupsLogs, "obfuscator": &utils.Obfuscator, "outputlogs": &utils.SetupsLogs,
     }
 
     validKeys := make([]string, 0, len(setValues))
@@ -677,43 +664,29 @@ func handleSetCommand(parts []string) {
 
     if len(suggestions) > 0 {
         fmt.Printf("%s%s[!] %sKey '%s%s%s' is invalid. Did you mean one of these?%s\n\n", bcolors.Yellow, bcolors.Endc, bcolors.Bold, key, bcolors.Endc, bcolors.Endc)
-
-        maxWidth := 0
-        for _, s := range suggestions {
-            if len(s) > maxWidth {
-                maxWidth = len(s)
-            }
-        }
-        maxWidth += 1
-
-        cols := 5
-        if len(suggestions) < cols {
-            cols = len(suggestions)
-        }
-
-        for i := 0; i < len(suggestions); i += cols {
-            for j := 0; j < cols && i+j < len(suggestions); j++ {
-                fmt.Printf(" -> %s%-*s%s", bcolors.Green, maxWidth, suggestions[i+j], bcolors.Endc)
-            }
-            fmt.Printf("%s", "\n")
-        }
-        fmt.Printf("%s", "\n")
+        printKeysInColumns(suggestions)
         return
     }
 
     fmt.Printf("%s%s[!] %sKey '%s%s%s' is invalid. Available keys:%s\n\n", bcolors.Yellow, bcolors.Endc, bcolors.Bold, key, bcolors.Endc, bcolors.Endc)
+    printKeysInColumns(validKeys)
+}
+
+func printKeysInColumns(keys []string) {
     maxWidth := 0
-    for _, k := range validKeys {
+    for _, k := range keys {
         if len(k) > maxWidth {
             maxWidth = len(k)
         }
     }
-    maxWidth += 1
-
+    maxWidth++
     cols := 5
-    for i := 0; i < len(validKeys); i += cols {
-        for j := 0; j < cols && i+j < len(validKeys); j++ {
-            fmt.Printf(" -> %s%-*s%s", bcolors.Green, maxWidth, validKeys[i+j], bcolors.Endc)
+    if len(keys) < cols {
+        cols = len(keys)
+    }
+    for i := 0; i < len(keys); i += cols {
+        for j := 0; j < cols && i+j < len(keys); j++ {
+            fmt.Printf(" -> %s%-*s%s", bcolors.Green, maxWidth, keys[i+j], bcolors.Endc)
         }
         fmt.Printf("%s", "\n")
     }
@@ -726,49 +699,20 @@ func handleUnsetCommand(parts []string) {
     }
     key := parts[1]
     unsetValues := map[string]*string{
-
-      "func": &Function,
-      "funcs": &Function,
-      "module": &Function,
-      "ssid": &utils.Ssid,
-      "iface": &utils.IFace,
-      "mode": &utils.NeMode,
-      "function": &Function,
-      "lhost": &utils.LHost,
-      "lport": &utils.LPort,
-      "hport": &utils.HPort,
-      "rhost": &utils.RHost,
-      "rhosts": &utils.RHost,
-      "functions": &Function,
-      "target": &utils.RHost,
-      "distro": &utils.Distro,
-      "targets": &utils.RHost,
-      "proxy": &utils.Proxies,
-      "script": &utils.Script,
-      "name": &utils.BeefName,
-      "interface": &utils.IFace,
-      "build": &utils.BuildName,
-      "proxies": &utils.Proxies,
-      "passwd": &utils.BeefPass,
-      "gateway": &utils.GateWay,
-      "fakedns": &utils.FakeDns,
-      "spoofer": &utils.Spoofer,
-      "toolsdir": &utils.ToolsDir,
-      "ddosmode": &utils.DDosMode,
-      "recondir": &utils.ReconDir,
-      "password": &utils.PassWord,
-      "protocol": &utils.Protocol,
-      "listener": &utils.Listener,
-      "output": &utils.SetupsLogs,
-      "wordlist": &utils.WordsList,
-      "listeners": &utils.Listener,
-      "venvname": &utils.VenvName,
-      "innericon": &utils.InnerIcon,
-      "outericon": &utils.OuterIcon,
-      "buildname": &utils.BuildName,
-      "outputlog": &utils.SetupsLogs,
-      "obfuscator": &utils.Obfuscator,
-      "outputlogs": &utils.SetupsLogs,
+        "func": &Function, "funcs": &Function, "module": &Function,
+        "ssid": &utils.Ssid, "iface": &utils.IFace, "mode": &utils.NeMode,
+        "function": &Function, "lhost": &utils.LHost, "lport": &utils.LPort,
+        "hport": &utils.HPort, "rhost": &utils.RHost, "rhosts": &utils.RHost,
+        "functions": &Function, "target": &utils.RHost, "distro": &utils.Distro,
+        "targets": &utils.RHost, "proxy": &utils.Proxies, "script": &utils.Script,
+        "name": &utils.BeefName, "interface": &utils.IFace, "build": &utils.BuildName,
+        "proxies": &utils.Proxies, "passwd": &utils.BeefPass, "gateway": &utils.GateWay,
+        "fakedns": &utils.FakeDns, "spoofer": &utils.Spoofer, "toolsdir": &utils.ToolsDir,
+        "ddosmode": &utils.DDosMode, "recondir": &utils.ReconDir, "password": &utils.PassWord,
+        "protocol": &utils.Protocol, "listener": &utils.Listener, "output": &utils.SetupsLogs,
+        "wordlist": &utils.WordsList, "listeners": &utils.Listener, "venvname": &utils.VenvName,
+        "innericon": &utils.InnerIcon, "outericon": &utils.OuterIcon, "buildname": &utils.BuildName,
+        "outputlog": &utils.SetupsLogs, "obfuscator": &utils.Obfuscator, "outputlogs": &utils.SetupsLogs,
     }
 
     validKeys := make([]string, 0, len(unsetValues))
@@ -793,51 +737,16 @@ func handleUnsetCommand(parts []string) {
 
     if len(suggestions) > 0 {
         fmt.Printf("%s%s[!] %sKey '%s%s%s' is invalid. Did you mean one of these?%s\n\n", bcolors.Yellow, bcolors.Endc, bcolors.Bold, key, bcolors.Endc, bcolors.Endc)
-
-        maxWidth := 0
-        for _, s := range suggestions {
-            if len(s) > maxWidth {
-                maxWidth = len(s)
-            }
-        }
-        maxWidth += 1
-
-        cols := 5
-        if len(suggestions) < cols {
-            cols = len(suggestions)
-        }
-
-        for i := 0; i < len(suggestions); i += cols {
-            for j := 0; j < cols && i+j < len(suggestions); j++ {
-                fmt.Printf(" -> %s%-*s%s", bcolors.Green, maxWidth, suggestions[i+j], bcolors.Endc)
-            }
-            fmt.Printf("%s", "\n")
-        }
-        fmt.Printf("%s", "\n")
+        printKeysInColumns(suggestions)
         return
     }
 
     fmt.Printf("%s%s[!] %sKey '%s%s%s' is invalid. Available keys:%s\n\n", bcolors.Yellow, bcolors.Endc, bcolors.Bold, key, bcolors.Endc, bcolors.Endc)
-
-    maxWidth := 0
-    for _, k := range validKeys {
-        if len(k) > maxWidth {
-            maxWidth = len(k)
-        }
-    }
-    maxWidth += 1
-
-    cols := 5
-    for i := 0; i < len(validKeys); i += cols {
-        for j := 0; j < cols && i+j < len(validKeys); j++ {
-            fmt.Printf(" -> %s%-*s%s", bcolors.Green, maxWidth, validKeys[i+j], bcolors.Endc)
-        }
-        fmt.Printf("%s", "\n")
-    }
+    printKeysInColumns(validKeys)
 }
 
 func executeFunction() {
-    if Function == ""{
+    if Function == "" {
         fmt.Printf("\n%s%s[!] %sNo MODULE was set. Use %s'show modules' %sfor details.\n", bcolors.BrightRed, bcolors.Endc, bcolors.BrightGreen, bcolors.Endc)
         return
     }
@@ -847,25 +756,12 @@ func executeFunction() {
 func SetupsFunction(Function, Distro string, args ...interface{}) {
     if utils.Proxies != "" {
         menus.PrintSelected(menus.PrintOptions{
-            MODE: utils.SeMode,
-            //IFACE: utils.IFace,
-            //LPORT: utils.LPort,
-            //HPORT: utils.HPort,
-            //RHOST: utils.RHost,
-            //LHOST: utils.LHost,
-            DISTRO: utils.Distro,
-            //SCRIPT: utils.Script,
+            MODE:       utils.SeMode,
+            DISTRO:     utils.Distro,
             OUTPUTLOGS: utils.SetupsLogs,
-            PROXIES: utils.Proxies,
-            FUNCTION: Function,
-            //RECONDIR: ReconDir,
-            //LISTENER: utils.Listener,
-            //PROTOCOL: utils.Protocol,
-            TOOLSDIR: utils.ToolsDir,
-            //INNERICON: utils.InnerIcon,
-            //OUTERICON: utils.OuterIcon,
-            //BUILDNAME: utils.BuildName,
-            //OBFUSCATOR: utils.Obfuscator,
+            PROXIES:    utils.Proxies,
+            FUNCTION:   Function,
+            TOOLSDIR:   utils.ToolsDir,
         }, true, true)
 
         if err := utils.SetProxy(utils.Proxies); err != nil {
@@ -873,55 +769,36 @@ func SetupsFunction(Function, Distro string, args ...interface{}) {
         }
     } else {
         menus.PrintSelected(menus.PrintOptions{
-            MODE: utils.SeMode,
-            //IFACE: utils.IFace,
-            //LPORT: utils.LPort,
-            //HPORT: utils.HPort,
-            //RHOST: utils.RHost,
-            //LHOST: utils.LHost,
-            DISTRO: utils.Distro,
-            //SCRIPT: utils.Script,
+            MODE:       utils.SeMode,
+            DISTRO:     utils.Distro,
             OUTPUTLOGS: utils.SetupsLogs,
-            FUNCTION: Function,
-            //RECONDIR: utils.ReconDir,
-            //LISTENER: utils.Listener,
-            //PROTOCOL: utils.Protocol,
-            TOOLSDIR: utils.ToolsDir,
-            //INNERICON: utils.InnerIcon,
-            //OUTERICON: utils.OuterIcon,
-            //BUILDNAME: utils.BuildName,
-            //OBFUSCATOR: utils.Obfuscator,
+            FUNCTION:   Function,
+            TOOLSDIR:   utils.ToolsDir,
         }, true, true)
     }
 
     commands := map[string]func(){
-
-        "0": func() {AutoSetups()},
-
-        "1": func() {LinuxSetups()},
-        "2": func() {LinuxSetups()},
-        "3": func() {ArchSetups()},
-        "4": func() {MacosSetups()},
-        "5": func() {AndroidSetups()},
-        "6": func() {WindowsSetups()},
-        "7": func() {UpdateAfricana()},
-        "8": func() {UpdateAfricana()},
-        "9": func() {Uninstaller()},
-
-        "auto":      func() {AutoSetups()},
-
-        "kali":      func() {LinuxSetups()},
-        "ubuntu":    func() {LinuxSetups()},
-        "arch":      func() {ArchSetups()},
-        "macos":     func() {MacosSetups()},
-        "android":   func() {AndroidSetups()},
-        "windows":   func() {WindowsSetups()},
-
-        "install":   func() {Installer(utils.Distro)},
-        "update":    func() {UpdateAfricana()},
-        "repair":    func() {UpdateAfricana()},
-        "uninstall": func() {Uninstaller()},
-
+        "0":         func() { AutoSetups() },
+        "1":         func() { LinuxSetups() },
+        "2":         func() { LinuxSetups() },
+        "3":         func() { ArchSetups() },
+        "4":         func() { MacosSetups() },
+        "5":         func() { AndroidSetups() },
+        "6":         func() { WindowsSetups() },
+        "7":         func() { UpdateAfricana() },
+        "8":         func() { UpdateAfricana() },
+        "9":         func() { Uninstaller() },
+        "auto":      func() { AutoSetups() },
+        "kali":      func() { LinuxSetups() },
+        "ubuntu":    func() { LinuxSetups() },
+        "arch":      func() { ArchSetups() },
+        "macos":     func() { MacosSetups() },
+        "android":   func() { AndroidSetups() },
+        "windows":   func() { WindowsSetups() },
+        "install":   func() { Installer(utils.Distro) },
+        "update":    func() { UpdateAfricana() },
+        "repair":    func() { UpdateAfricana() },
+        "uninstall": func() { Uninstaller() },
     }
 
     textCommands := []string{"auto", "install", "update", "repair", "uninstall"}
@@ -952,7 +829,6 @@ func SetupsFunction(Function, Distro string, args ...interface{}) {
 
 func Installer(Distro string) {
     matchers := []stringMatcher{
-
         {[]string{"0", "auto"}, AutoSetups},
         {[]string{"1", "arch"}, ArchSetups},
         {[]string{"2", "kali"}, LinuxSetups},
@@ -982,18 +858,20 @@ func CheckMissing() {
     spinner := utils.New(utils.WithStyle("circle"), utils.WithEffect("bounce"), utils.WithClearOnStop(true), utils.WithText("[+] Setup is Checking all missing tools ..."))
     spinner.Start()
     missingTools := UpsentTools()
-    missingPython := MissingPythonModules()
     spinner.Stop()
 
-    totalMissing := len(missingTools["system"]) + len(missingTools["security"]) + len(missingTools["discovery"]) + len(missingPython)
+    totalMissing := 0
+    for _, cat := range toolCategories {
+        totalMissing += len(missingTools[cat.key])
+    }
 
     if totalMissing == 0 {
-        fmt.Printf("%s%s[+] %sTools and modules are installed ...\n", bcolors.Green, bcolors.Endc)
+        fmt.Printf("%s%s[+] %sTools already installed ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
+        fmt.Printf("%s%s[+] %sFramework is ready to deplay ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
         return
     }
 
     printMissingTools(missingTools)
-    printMissingPythonModules(missingPython)
     userChoice()
 }
 
@@ -1001,16 +879,18 @@ func CheckTools() {
     spinner := utils.New(utils.WithStyle("classic"), utils.WithEffect("bounce"))
     spinner.Start()
     missingTools := UpsentTools()
-    missingPython := MissingPythonModules()
     spinner.Stop()
 
-    totalMissing := len(missingTools["system"]) + len(missingTools["security"]) + len(missingTools["discovery"]) + len(missingPython)
+    totalMissing := 0
+    for _, cat := range toolCategories {
+        totalMissing += len(missingTools[cat.key])
+    }
 
     validationErr := subprocess.ValidateToolsDir()
     hasIssues := validationErr != nil || totalMissing > 0
 
     if !hasIssues {
-        fmt.Printf("%s%s[&] %sTools and modules ready. Deploying afr ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
+        fmt.Printf("%s%s[*] %sTools and modules ready. Deploying afr%s ...", bcolors.Bold, bcolors.Blue, bcolors.Endc, subprocess.Version)
         return
     }
 
@@ -1023,28 +903,20 @@ func CheckTools() {
             fmt.Printf("\n")
         }
         printMissingTools(missingTools)
-        printMissingPythonModules(missingPython)
     }
 
     userChoice()
 }
 
 func printMissingTools(missingTools map[string]map[string]string) {
-    categories := []struct{
-        key, name string
-    }{
-        {"system", "system"},
-        {"security", "security"}, 
-        {"discovery", "project discovery"},
-    }
-
-    for _, cat := range categories {
-        if len(missingTools[cat.key]) > 0 {
-            fmt.Printf("\n%s%s[!] %sMissing %s%s %stools:\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Green, cat.name, bcolors.Endc)
-            for tool := range missingTools[cat.key] {
-                fmt.Printf("  %s- %s%s ...\n", bcolors.Bold, bcolors.Endc, tool)
-                time.Sleep(90 * time.Millisecond)
-            }
+    for _, cat := range toolCategories {
+        if len(missingTools[cat.key]) == 0 {
+            continue
+        }
+        fmt.Printf("\n%s%s[!] %sMissing %s%s %stools:\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Cyan, cat.name, bcolors.Endc)
+        for tool := range missingTools[cat.key] {
+            fmt.Printf("  %s%s- %s%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, tool)
+            time.Sleep(90 * time.Millisecond)
         }
     }
 }
@@ -1057,281 +929,126 @@ func userChoice() {
     switch input {
     case "y", "yes":
         AutoSetups()
+        return
     case "n", "q", "no", "exit", "quit":
-        fmt.Printf("%s%s[!] %sInstallation skipped. Some tools are missing ...\n",  bcolors.Bold, bcolors.BrightRed, bcolors.Endc)
+        fmt.Printf("%s%s[!] %sInstallation skipped. Some tools are missing ...\n", bcolors.Bold, bcolors.BrightRed, bcolors.Endc)
     default:
         fmt.Printf("%s%s[!] %sChoices are (y|n|yes|no)", bcolors.Bold, bcolors.Red, bcolors.Endc)
         userChoice()
     }
 }
 
-func isInstalled(tool string) bool {
+func isInstalled(tool, pkg string) bool {
     if _, err := exec.LookPath(tool); err == nil {
         return true
     }
+
+    for _, dir := range []string{"/usr/sbin", "/sbin", "/usr/local/sbin", "/usr/bin", "/usr/local/bin"} {
+        if _, err := os.Stat(filepath.Join(dir, tool)); err == nil {
+            return true
+        }
+    }
+
+    resolved := getPackageName(tool, pkg)
+    if resolved == "" {
+        return false
+    }
+
     if utils.IsArchLinux() {
-        cmd := exec.Command("pacman", "-Q", tool)
+        cmd := exec.Command("pacman", "-Q", resolved)
+        cmd.Stdout = io.Discard
+        cmd.Stderr = io.Discard
         return cmd.Run() == nil
     }
-    cmd := exec.Command("dpkg", "-s", tool)
+
+    cmd := exec.Command("dpkg", "-s", resolved)
+    cmd.Stdout = io.Discard
+    cmd.Stderr = io.Discard
     return cmd.Run() == nil
 }
 
 func UpsentTools() map[string]map[string]string {
-    missing := map[string]map[string]string{
-        "system":    {},
-        "security":  {},
-        "discovery": {},
-        "python":    {},
-    }
-
-    toolSets := []struct{
-        category string
-        tools    map[string]string
-    }{
-        {"system", systemTools},
-        {"security", securityTools},
-        {"discovery", projectDiscoveryTools},
-    }
-
-    for _, set := range toolSets {
-        for tool, pkg := range set.tools {
-            if !isInstalled(tool) {
-                time.Sleep(45 * time.Millisecond)
-                missing[set.category][tool] = pkg
-            }
+    upsentOnce.Do(func() {
+        missing := make(map[string]map[string]string)
+        for _, cat := range toolCategories {
+            missing[cat.key] = make(map[string]string)
         }
-    }
 
-    pythonMissing := MissingPythonModules()
-    for module, pkg := range pythonMissing {
-        missing["python"][module] = pkg
-    }
+        for _, cat := range toolCategories {
+            missing[cat.key] = checkCategoryConcurrent(cat.get(), cat.key == "python")
+        }
+        upsentCache = missing
+    })
+    return upsentCache
+}
 
+func checkCategoryConcurrent(tools map[string]string, isPython bool) map[string]string {
+    missing := make(map[string]string)
+    var mu sync.Mutex
+    sem := make(chan struct{}, 8)
+    var wg sync.WaitGroup
+
+    for tool, pkg := range tools {
+        wg.Add(1)
+        go func(tool, pkg string) {
+            defer wg.Done()
+            sem <- struct{}{}
+            defer func() { <-sem }()
+
+            var installed bool
+            if isPython {
+                installed = isPythonModuleInstalled(tool)
+            } else {
+                installed = isInstalled(tool, pkg)
+            }
+            if !installed {
+                mu.Lock()
+                missing[tool] = pkg
+                mu.Unlock()
+            }
+        }(tool, pkg)
+    }
+    wg.Wait()
     return missing
 }
 
-func InstallTools(tools map[string]map[string]string) {
-    categories := []struct {
-        key, name string
-    }{
-        {"system", "system"},
-        {"security", "security"},
-        {"discovery", "project discovery"},
-    }
-
-    isAndroid := utils.DetectAndroid()
-    isArchLinux := utils.IsArchLinux()
-    isMacOS := runtime.GOOS == "darwin"
-    isWindows := runtime.GOOS == "windows"
-
-    if len(tools["discovery"]) > 0 {
-        if os.Getenv("GOPATH") == "" {
-            os.Setenv("GOPATH", utils.GoPath)
-        }
-        goBinPath := filepath.Join(os.Getenv("GOPATH"), "bin")
-        if !strings.Contains(os.Getenv("PATH"), goBinPath) {
-            os.Setenv("PATH", os.Getenv("PATH")+":"+goBinPath)
-        }
-        fmt.Printf("\n%s%s[*] %sGOPATH set to: %s%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, os.Getenv("GOPATH"), bcolors.Endc)
-        fmt.Printf("%s%s[*] %sGOBIN set to: %s%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, goBinPath, bcolors.Endc)
-    }
-
-    for _, cat := range categories {
-        if len(tools[cat.key]) > 0 {
-            fmt.Printf("\n%s[<] %sInstalling %s%s %stools.\n", bcolors.Yellow, bcolors.Endc, bcolors.Red, cat.name, bcolors.Endc)
-
-            var goTools []string
-            var systemPackages []string
-
-            for tool, pkg := range tools[cat.key] {
-                if strings.Contains(pkg, "@latest") || strings.Contains(pkg, "github.com/") {
-                    goTools = append(goTools, pkg)
-                    fmt.Printf("   %s-->%s %s- %s%s ...\n", bcolors.Blue, bcolors.Endc, bcolors.Bold, bcolors.Endc, tool)
-                } else {
-                    systemPackages = append(systemPackages, getPackageName(tool, pkg))
-                    fmt.Printf("   %s-->%s %s- %s%s ...\n", bcolors.Green, bcolors.Endc, bcolors.Bold, bcolors.Endc, tool)
-                }
-                time.Sleep(50 * time.Millisecond)
-            }
-
-            if len(systemPackages) > 0 {
-                fmt.Printf("\n%s[<] %sInstalling %s%d%s system packages.\n", bcolors.Yellow, bcolors.Endc, bcolors.Red, len(systemPackages), bcolors.Endc)
-
-                if !isArchLinux && !isAndroid && !isMacOS && !isWindows {
-                    fmt.Printf("%s%s[*] %sChecking package manager health ...\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
-                    subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' --fix-broken install -y")
-                    subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive dpkg --configure -a")
-                }
-
-                for _, pkg := range systemPackages {
-                    fmt.Printf("\n%s%s[>] %sInstalling%s: %s%s%s ...\n", bcolors.Bold, bcolors.Yellow, bcolors.Blue, bcolors.Endc, bcolors.Bold, pkg, bcolors.Endc)
-
-                    var err error
-                    var maxRetries = 2
-
-                    for attempt := 1; attempt <= maxRetries; attempt++ {
-                        switch {
-                        case isArchLinux:
-                            err = subprocess.Run("pacman -S --noconfirm %s", pkg)
-                        case isAndroid:
-                            err = subprocess.Run("pkg install -y %s", pkg)
-                        case isWindows:
-                            err = subprocess.Run("choco install -y --force %s", pkg)
-                        case isMacOS:
-                            err = subprocess.Run("brew install %s", pkg)
-                        default:
-                            err = subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' install -y %s", pkg)
-
-                            if err != nil && attempt < maxRetries {
-                                fmt.Printf("%s%s[!] %sInstallation failed, attempting to fix broken packages ...%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
-                                subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' --fix-broken install -y")
-                                subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive dpkg --configure -a")
-                                time.Sleep(2 * time.Second)
-                                continue
-                            }
-                        }
-
-                        break
-                    }
-
-                    if err != nil {
-                        fmt.Printf("%s%s[!] %sFailed to install %s: %v%s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, pkg, err, bcolors.Endc)
-
-                        if !isArchLinux && !isAndroid && !isMacOS && !isWindows {
-                            fmt.Printf("%s%s[*] %sAttempting comprehensive repair ...%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
-                            subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' --fix-broken install -y")
-                            subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive dpkg --configure -a")
-                            subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' autoremove -y")
-                            subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' autoclean -y")
-                        }
-                    } else {
-                        fmt.Printf("%s%s[#] %sSuccessfully installed %s%s\n", bcolors.Bold, bcolors.Green, bcolors.Endc, pkg, bcolors.Endc)
-                    }
-                    time.Sleep(90 * time.Millisecond)
-                }
-            }
-
-            if len(goTools) > 0 {
-                fmt.Printf("\n%s%s[*] %sInstalling %d Go tools to: %s%s\n", bcolors.Bold, bcolors.Green, bcolors.Endc, len(goTools), filepath.Join(os.Getenv("GOPATH"), "bin"), bcolors.Endc)
-
-                fmt.Printf("\n%s%s[*] %sEnsuring Go is installed ...%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Endc)
-                if isAndroid {
-                    subprocess.Run("pkg install golang -y")
-                } else if isWindows {
-                    subprocess.Run("choco install golang -y --force")
-                } else if isMacOS {
-                    subprocess.Run("brew install go")
-                } else if !isArchLinux {
-                    subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' install -y golang-go")
-                } else {
-                    subprocess.Run("pacman -S --noconfirm go")
-                }
-
-                if err := subprocess.Run("go version"); err != nil {
-                    fmt.Printf("%s%s[!] %sGo is not properly installed. Skipping Go tools installation.%s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, bcolors.Endc)
-                    continue
-                }
-
-                goBinPath := filepath.Join(os.Getenv("GOPATH"), "bin")
-                if err := os.MkdirAll(goBinPath, 0755); err != nil {
-                    fmt.Printf("%s%s[!] %sFailed to create Go bin directory: %v%s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, err, bcolors.Endc)
-                    continue
-                }
-
-                successCount := 0
-                for _, pkg := range goTools {
-                    toolName := filepath.Base(strings.Split(pkg, "@")[0])
-                    if strings.Contains(toolName, "/") {
-                        toolName = strings.Split(toolName, "/")[0]
-                    }
-                    toolName = strings.Split(toolName, "/v")[0]
-                    toolName = strings.Split(toolName, "v")[0]
-                    toolName = strings.TrimSuffix(toolName, ".go")
-                    
-                    fmt.Printf("\n%s%s[*] %sInstalling%s: %s%s%s%s ...\n", bcolors.Bold, bcolors.Green, bcolors.Blue, bcolors.Endc, bcolors.Bold, bcolors.Green, toolName, bcolors.Endc)
-
-                    var err error
-                    installCmd := fmt.Sprintf("go install %s", pkg)
-                    err = subprocess.Run(installCmd)
-
-                    if err != nil {
-                        fmt.Printf("%s%s[!] %sFailed to install %s, trying with GO111MODULE=on...%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, toolName, bcolors.Endc)
-
-                        err = subprocess.Run("GO111MODULE=on go install %s", pkg)
-                    }
-
-                    if err != nil {
-                        fmt.Printf("%s%s[!] %sFailed to install %s: %v%s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, toolName, err, bcolors.Endc)
-                    } else {
-                        binaryPath := filepath.Join(goBinPath, toolName)
-                        if _, err := os.Stat(binaryPath); err == nil {
-                            fmt.Printf("%s%s[#] %sSuccessfully installed %s to %s%s\n", bcolors.Bold, bcolors.Green, bcolors.Endc, toolName, binaryPath, bcolors.Endc)
-                            successCount++
-                        } else {
-                            found := false
-                            files, _ := os.ReadDir(goBinPath)
-                            for _, file := range files {
-                                if strings.Contains(file.Name(), toolName) {
-                                    found = true
-                                    binaryPath = filepath.Join(goBinPath, file.Name())
-                                    fmt.Printf("%s%s[#] %sSuccessfully installed %s to %s%s\n", bcolors.Bold, bcolors.Green, bcolors.Endc, toolName, binaryPath, bcolors.Endc)
-                                    successCount++
-                                    break
-                                }
-                            }
-                            if !found {
-                                fmt.Printf("%s%s[!] %sBinary for %s not found in %s%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, toolName, goBinPath, bcolors.Endc)
-                            }
-                        }
-                    }
-                    time.Sleep(90 * time.Millisecond)
-                }
-
-                fmt.Printf("\n%s%s[*] %sGo tools installation summary:%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Endc)
-                fmt.Printf("  %sSuccessfully installed: %d/%d tools%s\n", bcolors.Green, successCount, len(goTools), bcolors.Endc)
-                if successCount < len(goTools) {
-                    fmt.Printf("  %sFailed: %d tools%s\n", bcolors.Red, len(goTools)-successCount, bcolors.Endc)
-                }
-
-                fmt.Printf("\n%s%s[*] %sGo tools installed in: %s%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, goBinPath, bcolors.Endc)
-                subprocess.Run("ls -la %s 2>/dev/null || echo 'No binaries found'", goBinPath)
-
-                //fmt.Printf("\n%s%s[*] %sChecking PATH for Go tools...%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Endc)
-                //subprocess.Run("echo $PATH | tr ':' '\\n' | grep -E 'go|bin' || echo 'Go bin not in PATH'")
-            }
-        }
-    }
+func invalidateUpsentCache() {
+    upsentOnce = sync.Once{}
+    upsentCache = nil
+    pipListOnce = sync.Once{}
+    pipListCache = nil
 }
 
-func isPythonModuleInstalledWithCmd(module, pythonCmd string) bool {
-    importName := module
-    for importKey, packageName := range pythonImportToPackageMap {
-        if packageName == module || importKey == module {
-            importName = importKey
-            break
-        }
-    }
+func getInstalledPipPackages() map[string]bool {
+    pipListOnce.Do(func() {
+        pipListCache = make(map[string]bool)
 
-    cmd := exec.Command(pythonCmd, "-c", fmt.Sprintf("import %s", importName))
-    if err := cmd.Run(); err == nil {
-        return true
-    }
-
-    cmd = exec.Command(pythonCmd, "-m", "pip", "list")
-    output, err := cmd.Output()
-    if err != nil {
-        return false
-    }
-    
-    lines := strings.Split(string(output), "\n")
-    for _, line := range lines {
-        line = strings.ToLower(strings.TrimSpace(line))
-        if strings.Contains(line, strings.ToLower(module)) {
-            return true
+        pythonCmd := utils.VenvPython
+        if _, err := os.Stat(pythonCmd); err != nil {
+            if _, err := exec.LookPath("python3"); err == nil {
+                pythonCmd = "python3"
+            } else if _, err := exec.LookPath("python"); err == nil {
+                pythonCmd = "python"
+            } else {
+                return
+            }
         }
-    }
-    return false
+
+        cmd := exec.Command(pythonCmd, "-m", "pip", "list", "--format=freeze")
+        out, err := cmd.Output()
+        if err != nil {
+            return
+        }
+        for _, line := range strings.Split(string(out), "\n") {
+            line = strings.TrimSpace(line)
+            if line == "" {
+                continue
+            }
+            name := strings.SplitN(line, "==", 2)[0]
+            pipListCache[strings.ToLower(name)] = true
+        }
+    })
+    return pipListCache
 }
 
 func isPythonModuleInstalled(module string) bool {
@@ -1343,59 +1060,20 @@ func isPythonModuleInstalled(module string) bool {
         }
     }
 
-    cmd := exec.Command(utils.VenvPython, "-c", fmt.Sprintf("import %s", importName))
-    if err := cmd.Run(); err == nil {
+    if _, err := os.Stat(utils.VenvPython); err != nil {
+        return false
+    }
+
+    pipPkgs := getInstalledPipPackages()
+    if pipPkgs[strings.ToLower(importName)] {
+        return true
+    }
+    if distName, ok := pythonModules[module]; ok && pipPkgs[strings.ToLower(distName)] {
         return true
     }
 
-    cmd = exec.Command(utils.VenvPython, "-m", "pip", "list")
-    output, err := cmd.Output()
-    if err != nil {
-        return false
-    }
-    
-    lines := strings.Split(string(output), "\n")
-    for _, line := range lines {
-        if strings.Contains(strings.ToLower(line), strings.ToLower(module)) {
-            return true
-        }
-    }
-    return false
-}
-
-func MissingPythonModules() map[string]string {
-    if cachedMissingModules != nil {
-        return cachedMissingModules
-    }
-
-    missing := make(map[string]string)
-    
-    for module, pkg := range pythonModules {
-        importName := module
-        for importKey, packageName := range pythonImportToPackageMap {
-            if packageName == module || importKey == module {
-                importName = importKey
-                break
-            }
-        }
-        
-        if !isPythonModuleInstalled(importName) {
-            missing[module] = pkg
-        }
-    }
-
-    cachedMissingModules = missing
-    return missing
-}
-
-func printMissingPythonModules(missingModules map[string]string) {
-    if len(missingModules) > 0 {
-        fmt.Printf("\n%s%s[!] %sMissing %sPython %smodules:\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Green, bcolors.Endc)
-        for module := range missingModules {
-            fmt.Printf("  %s- %s%s ...\n", bcolors.Bold, bcolors.Endc, module)
-            time.Sleep(50 * time.Millisecond)
-        }
-    }
+    cmd := exec.Command(utils.VenvPython, "-c", fmt.Sprintf("import %s", importName))
+    return cmd.Run() == nil
 }
 
 func InstallPythonModules(modules map[string]string) {
@@ -1403,33 +1081,20 @@ func InstallPythonModules(modules map[string]string) {
         return
     }
 
-    var pythonCmd string
-    isWindows := runtime.GOOS == "windows"
-    isAndroid := utils.DetectAndroid()
-
-    if _, err := os.Stat(utils.VenvPython); err == nil {
-        pythonCmd = utils.VenvPython
-        fmt.Printf("%s%s[*] %sUsing virtual environment: %s%s%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Blue, utils.VenvPath, bcolors.Endc)
-    } else if _, err := exec.LookPath("python3"); err == nil {
-        pythonCmd = "python3"
-        fmt.Printf("%s%s[!] %sUsing system Python (python3)%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
-    } else if _, err := exec.LookPath("python"); err == nil {
-        pythonCmd = "python"
-        fmt.Printf("%s%s[!] %sUsing system Python (python)%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
-    } else {
-        fmt.Printf("%s%s[!] %sNo Python found, cannot install modules%s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, bcolors.Endc)
-        return
+    if _, err := os.Stat(utils.VenvPython); err != nil {
+        fmt.Printf("\n%s%s[!] %sVirtual environment not found, creating it first ...%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
+        if err := SetupGoPyEnv(utils.VenvName); err != nil {
+            fmt.Printf("%s%s[!] %sFailed to create venv: %v\n", bcolors.Bold, bcolors.Red, bcolors.Endc, err)
+            return
+        }
     }
 
+    pythonCmd := utils.VenvPython
+    fmt.Printf("\n%s%s[!] %sUsing virtual environment: %s%s%s ...\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Blue, utils.VenvPath, bcolors.Endc)
+
     if err := subprocess.Run(fmt.Sprintf("%s -m pip --version", pythonCmd)); err != nil {
-        fmt.Printf("%s%s[!] %sPip not found, installing pip first ...%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
-        if isAndroid {
-            subprocess.Run("pkg install python-pip -y")
-        } else if isWindows {
-            subprocess.Run("python -m ensurepip --upgrade")
-        } else {
-            subprocess.Run(fmt.Sprintf("%s -m ensurepip --upgrade", pythonCmd))
-        }
+        fmt.Printf("%s%s[!] %sPip not found in venv, bootstrapping it ...%s\n",bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
+        subprocess.Run(fmt.Sprintf("%s -m ensurepip --upgrade", pythonCmd))
     }
 
     pipPackages := make([]string, 0, len(modules))
@@ -1438,8 +1103,9 @@ func InstallPythonModules(modules map[string]string) {
     }
 
     if len(pipPackages) > 0 {
-        fmt.Printf("%s%s[+] %sInstalling packages (output will show below):%s\n", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Endc)
+        fmt.Printf("\n%s%s[*] %sInstalling %s%d %s%spython modules %sat: %s%s%s ...", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Yellow, len(pipPackages), bcolors.Endc, bcolors.Cyan, bcolors.Endc, bcolors.Blue, utils.VenvPath, bcolors.Endc)
 
+        fmt.Printf("\n%s%s[+] %sUpgrading %spython pip%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Cyan, bcolors.Endc)
         subprocess.Run(fmt.Sprintf("%s -m pip install --upgrade pip", pythonCmd))
 
         installCmd := fmt.Sprintf("%s -m pip install --retries 10 --timeout 360 %s", pythonCmd, strings.Join(pipPackages, " "))
@@ -1448,187 +1114,307 @@ func InstallPythonModules(modules map[string]string) {
         if err != nil {
             fmt.Printf("\n%s%s[!] %sInstallation failed: %v%s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, err, bcolors.Endc)
         } else {
-            fmt.Printf("\n%s%s[+] %sPython modules installed ...%s", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Endc)
-            cachedMissingModules = nil
+            fmt.Printf("\n%s%s[+] %sPython modules installed ...%s", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Endc)
         }
     }
+
+    invalidateUpsentCache()
 }
 
-func installPendingPythonModules() error {
-    if len(pendingPythonModules) == 0 {
-        fmt.Printf("\n%s%s[+] %sPython modules installed in vm!", bcolors.Bold, bcolors.Blue, bcolors.Endc)
-        return nil
+func commandExists(name string) bool {
+    if name == "" {
+        return false
     }
+    _, err := exec.LookPath(name)
+    return err == nil
+}
 
-    if interruptFlag {
-        fmt.Printf("\n%s%s[!] %sInstallation interrupted by user.%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
-        pendingPythonModules = nil
-        return fmt.Errorf("installation interrupted by user")
+func goBinaryExists(goBinPath, toolName string) bool {
+    if toolName == "" {
+        return false
     }
-
-    fmt.Printf("\n%s%s[*] %sInstalling %d Python modules in Env ...%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, len(pendingPythonModules), bcolors.Endc)
-
-    if _, err := os.Stat(utils.VenvPython); err != nil {
-        fmt.Printf("%s%s[!] %sVirtual environment Python not found at %s%s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, utils.VenvPython, bcolors.Endc)
-        return fmt.Errorf("virtual environment Python not found at %s", utils.VenvPython)
+    if _, err := os.Stat(filepath.Join(goBinPath, toolName)); err == nil {
+        return true
     }
-
-    count := 0
-    total := len(pendingPythonModules)
-    for module := range pendingPythonModules {
-        if interruptFlag {
-            fmt.Printf("\n%s%s[!] %sInstallation interrupted by user ...%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
-            pendingPythonModules = nil
-            return fmt.Errorf("[!] Installation interrupted by user ...")
+    if runtime.GOOS == "windows" {
+        if _, err := os.Stat(filepath.Join(goBinPath, toolName+".exe")); err == nil {
+            return true
         }
-        count++
-        fmt.Printf("  %s[%d/%d]%s %s- %s%s\n", bcolors.Bold, count, total, bcolors.Endc, bcolors.Bold, bcolors.Endc, module)
-        time.Sleep(50 * time.Millisecond)
     }
-
-    if interruptFlag {
-        fmt.Printf("\n%s%s[!] %sInstallation interrupted by user.%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
-        pendingPythonModules = nil
-        return fmt.Errorf("installation interrupted by user")
+    files, err := os.ReadDir(goBinPath)
+    if err != nil {
+        return false
     }
-
-    fmt.Printf("\n%s%s[*] %sUpgrading pip in virtual environment...%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Endc)
-
-    upgradeCmd := fmt.Sprintf("%s -m pip install --upgrade pip --quiet", utils.VenvPython)
-    if err := subprocess.Run(upgradeCmd); err != nil {
-        if interruptFlag {
-            fmt.Printf("\n%s%s[!] %sInstallation interrupted by user.%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
-            pendingPythonModules = nil
-            return fmt.Errorf("installation interrupted by user")
+    for _, f := range files {
+        if strings.Contains(f.Name(), toolName) {
+            return true
         }
-        fmt.Printf("%s%s[!] %sFailed to upgrade pip, continuing anyway...%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
     }
+    return false
+}
 
-    if interruptFlag {
-        fmt.Printf("\n%s%s[!] %sInstallation interrupted by user.%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
-        pendingPythonModules = nil
-        return fmt.Errorf("installation interrupted by user")
+func deriveGoToolName(pkg string) string {
+    base := pkg
+    if i := strings.Index(base, "@"); i >= 0 {
+        base = base[:i]
     }
-
-    pipPackages := make([]string, 0, len(pendingPythonModules))
-    for _, pkg := range pendingPythonModules {
-        pipPackages = append(pipPackages, pkg)
-    }
-
-    fmt.Printf("\n%s%s[→] %sInstalling %d Python modules into venv...\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, len(pipPackages))
-    fmt.Printf("%s%s[>] %sInstalling: %s%s%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Blue, bcolors.Endc, strings.Join(pipPackages, ", "), bcolors.Endc)
-
-    installCmd := fmt.Sprintf("%s -m pip install --retries 10 --timeout 360 --quiet %s", utils.VenvPython, strings.Join(pipPackages, " "))
-    if err := subprocess.Run(installCmd); err != nil {
-        if interruptFlag {
-            fmt.Printf("\n%s%s[!] %sInstallation interrupted by user.%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
-            pendingPythonModules = nil
-            return fmt.Errorf("installation interrupted by user")
+    parts := strings.Split(base, "/")
+    for i := len(parts) - 1; i >= 0; i-- {
+        p := parts[i]
+        if p == "cmd" {
+            continue
         }
+        if len(p) > 1 && p[0] == 'v' && p[1] >= '0' && p[1] <= '9' {
+            continue
+        }
+        return strings.TrimSuffix(p, ".go")
+    }
+    return filepath.Base(base)
+}
 
-        fmt.Printf("%s%s[!] %sBatch install failed, trying individual installations...%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
+func InstallTools(tools map[string]map[string]string) {
+    isAndroid := utils.DetectAndroid()
+    isArchLinux := utils.IsArchLinux()
+    isMacOS := runtime.GOOS == "darwin"
+    isWindows := runtime.GOOS == "windows"
+    isDebian := !isArchLinux && !isAndroid && !isMacOS && !isWindows
 
-        successCount := 0
-        for i, pkg := range pipPackages {
-            if interruptFlag {
-                fmt.Printf("\n%s%s[!] %sInstallation interrupted by user.%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
-                pendingPythonModules = nil
-                return fmt.Errorf("installation interrupted by user")
+    anyGoTool := false
+    for _, cat := range toolCategories {
+        for _, pkg := range tools[cat.key] {
+            if strings.Contains(pkg, "@latest") || strings.Contains(pkg, "github.com/") {
+                anyGoTool = true
+                break
             }
-
-            fmt.Printf("  [%d/%d] Installing %s... ", i+1, len(pipPackages), pkg)
-            installCmd := fmt.Sprintf("%s -m pip install --retries 10 --timeout 360 --quiet %s", utils.VenvPython, pkg)
-            if err := subprocess.Run(installCmd); err != nil {
-                fmt.Printf("%s[FAILED]%s\n", bcolors.Red, bcolors.Endc)
-            } else {
-                fmt.Printf("%s[OK]%s\n", bcolors.Green, bcolors.Endc)
-                successCount++
-            }
-            time.Sleep(100 * time.Millisecond)
         }
-        
-        if successCount == len(pipPackages) {
-            fmt.Printf("\n%s%s[+] %sSuccessfully verified python modules ...", bcolors.Bold, bcolors.Green, bcolors.Endc)
-        } else {
-            fmt.Printf("\n%s%s[!] %sInstalled %d/%d modules. Some installations failed ...", bcolors.Bold, bcolors.Yellow, bcolors.Endc, successCount, len(pipPackages))
-        }
-    } else {
-        fmt.Printf("%s%s[+] %sPython modules installed ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
-    }
-
-    if interruptFlag {
-        fmt.Printf("\n%s%s[!] %sInstallation interrupted by user.%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
-        pendingPythonModules = nil
-        return fmt.Errorf("installation interrupted by user")
-    }
-
-    fmt.Printf("\n%s%s[*] %sVerifying Python module installations...%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Endc)
-    fmt.Printf("%s%s[!] %sPress Ctrl+C to skip verification.%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
-    
-    failedModules := make(map[string]string)
-    verifiedCount := 0
-    totalModules := len(pendingPythonModules)
-    
-    moduleList := make([]string, 0, len(pendingPythonModules))
-    for module := range pendingPythonModules {
-        moduleList = append(moduleList, module)
-    }
-    
-    for _, module := range moduleList {
-        if interruptFlag {
-            fmt.Printf("\n%s%s[!] %sVerification interrupted by user. Skipping remaining verification.%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
+        if anyGoTool {
             break
         }
+    }
+    if anyGoTool {
+        if os.Getenv("GOPATH") == "" {
+            os.Setenv("GOPATH", utils.GoPath)
+        }
+        goBinPath := filepath.Join(os.Getenv("GOPATH"), "bin")
+        sep := ":"
+        if isWindows {
+            sep = ";"
+        }
+        if !strings.Contains(os.Getenv("PATH"), goBinPath) {
+            os.Setenv("PATH", os.Getenv("PATH")+sep+goBinPath)
+        }
+        fmt.Printf("\n%s%s[+] %sGOPATH set to: %s%s%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Blue, os.Getenv("GOPATH"), bcolors.Endc)
+        fmt.Printf("%s%s[+] %sGOBIN set to: %s%s%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Blue, goBinPath, bcolors.Endc)
+    }
 
-        verifiedCount++
-        fmt.Printf("  [%d/%d] Verifying %s... ", verifiedCount, totalModules, module)
+    for _, cat := range toolCategories {
+        if len(tools[cat.key]) == 0 {
+            continue
+        }
 
-        done := make(chan bool, 1)
-        go func(mod string) {
-            done <- isPythonModuleInstalledWithCmd(mod, utils.VenvPython)
-        }(module)
-
-        select {
-        case installed := <-done:
-            if installed {
-                fmt.Printf("%s[OK]%s\n", bcolors.Green, bcolors.Endc)
-            } else {
-                failedModules[module] = pendingPythonModules[module]
-                fmt.Printf("%s[FAILED]%s\n", bcolors.Red, bcolors.Endc)
+        if cat.key == "python" {
+            fmt.Printf("\n%s%s[!] %smissing %s%s packages%s ...\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Cyan, cat.name, bcolors.Endc)
+            for module, pkg := range tools["python"] {
+                if module != pkg {
+                    fmt.Printf("  %s%s- %s%s%s (%s%s%s) ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, module, bcolors.Endc, bcolors.Cyan, pkg, bcolors.Endc)
+                } else {
+                    fmt.Printf("  %s%s- %s%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, module)
+                }
+                time.Sleep(50 * time.Millisecond)
             }
-        case <-time.After(10 * time.Second):
-            fmt.Printf("%s[TIMEOUT]%s\n", bcolors.Yellow, bcolors.Endc)
-            failedModules[module] = pendingPythonModules[module]
+            InstallPythonModules(tools["python"])
+            continue
         }
-        time.Sleep(50 * time.Millisecond)
+
+        goBinPath := filepath.Join(os.Getenv("GOPATH"), "bin")
+        filtered := make(map[string]string, len(tools[cat.key]))
+        for tool, pkg := range tools[cat.key] {
+            if strings.Contains(pkg, "@latest") || strings.Contains(pkg, "github.com/") {
+                toolName := deriveGoToolName(pkg)
+                if goBinaryExists(goBinPath, toolName) {
+                    fmt.Printf("  %s%s- %s%s%s (already installed, skipping)\n", bcolors.Bold, bcolors.Green, bcolors.Endc, toolName, bcolors.Endc)
+                    time.Sleep(50 * time.Millisecond)
+                    continue
+                }
+                filtered[tool] = pkg
+                continue
+            }
+            if commandExists(tool) {
+                fmt.Printf("  %s%s- %s%s%s (already installed, skipping)\n", bcolors.Bold, bcolors.Green, bcolors.Endc, tool, bcolors.Endc)
+                time.Sleep(50 * time.Millisecond)
+                continue
+            }
+            filtered[tool] = pkg
+        }
+        if len(filtered) == 0 {
+            continue
+        }
+        fmt.Printf("\n%s%s[!] %smissing %s%s packages%s ...\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Cyan, cat.name, bcolors.Endc)
+
+        var goTools []string
+        var systemPackages []string
+
+        for tool, pkg := range filtered {
+            if strings.Contains(pkg, "@latest") || strings.Contains(pkg, "github.com/") {
+                goTools = append(goTools, pkg)
+                fmt.Printf("  %s%s- %s%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, tool)
+                time.Sleep(50 * time.Millisecond)
+                continue
+            }
+
+            resolved := getPackageName(tool, pkg)
+            if resolved == "" {
+                fmt.Printf("  %s%s- %s%s (skipped: no package for this distro)\n", bcolors.Bold, bcolors.Red, bcolors.Endc, tool)
+                time.Sleep(50 * time.Millisecond)
+                continue
+            }
+            systemPackages = append(systemPackages, resolved)
+            fmt.Printf("  %s%s- %s%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, tool)
+            time.Sleep(50 * time.Millisecond)
+        }
+
+        if len(systemPackages) > 0 {
+            fmt.Printf("\n%s%s[+] %sDownloading: %s%d%s%s system packages %s...\n", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Yellow, len(systemPackages), bcolors.Endc, bcolors.Cyan, bcolors.Endc)
+
+            if isDebian {
+                subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' --fix-broken install -y")
+                subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive dpkg --configure -a")
+            }
+
+            for _, pkg := range systemPackages {
+                fmt.Printf("\n%s%s[+] %sDownloading: %s%s%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Cyan, pkg, bcolors.Endc)
+
+                var err error
+                const maxRetries = 2
+
+                for attempt := 1; attempt <= maxRetries; attempt++ {
+                    switch {
+                    case isArchLinux:
+                        err = subprocess.Run("pacman -S --noconfirm %s", pkg)
+                    case isAndroid:
+                        err = subprocess.Run("pkg install -y %s", pkg)
+                    case isWindows:
+                        err = subprocess.Run("choco install -y --force %s", pkg)
+                    case isMacOS:
+                        err = subprocess.Run("brew install %s", pkg)
+                    default:
+                        err = subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' install -y %s", pkg)
+                        if err != nil && attempt < maxRetries {
+                            fmt.Printf("%s%s[!] %sInstallation failed, attempting to fix broken packages ...\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
+                            subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' --fix-broken install -y")
+                            subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive dpkg --configure -a")
+                            time.Sleep(2 * time.Second)
+                            continue
+                        }
+                    }
+                    break
+                }
+
+                if err != nil {
+                    fmt.Printf("%s[!] %sFailed to install %s: %v\n", bcolors.Red, bcolors.Endc, pkg, err)
+                    if isDebian {
+                        fmt.Printf("%s%s[*] %sAttempting comprehensive repair ...\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
+                        subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' --fix-broken install -y")
+                        subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive dpkg --configure -a")
+                        subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' autoremove -y")
+                        subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' autoclean -y")
+                    }
+                }
+                time.Sleep(90 * time.Millisecond)
+            }
+        }
+
+        if len(goTools) > 0 {
+            fmt.Printf("\n%s%s[*] %sInstalling %s%d %s%sGo %stools at: %s%s%s ...", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Yellow, len(goTools), bcolors.Endc, bcolors.Bold, bcolors.Endc, bcolors.Blue, filepath.Join(os.Getenv("GOPATH"), "bin"), bcolors.Endc)
+
+            fmt.Printf("\n%s%s[!] %sEnsuring %sGo %sis installed ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Bold, bcolors.Endc)
+            if isAndroid {
+                subprocess.Run("pkg install golang -y")
+            } else if isWindows {
+                subprocess.Run("choco install golang -y --force")
+            } else if isMacOS {
+                subprocess.Run("brew install go")
+            } else if !isArchLinux {
+                subprocess.Run("NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' install -y golang-go")
+            } else {
+                subprocess.Run("pacman -S --noconfirm go")
+            }
+
+            if err := subprocess.Run("go version"); err != nil {
+                fmt.Printf("%s%s[!] %sGo is not properly installed. Skipping Go tools ...\n", bcolors.Bold, bcolors.Red, bcolors.Endc)
+                continue
+            }
+
+            goBinPath := filepath.Join(os.Getenv("GOPATH"), "bin")
+            if err := os.MkdirAll(goBinPath, 0755); err != nil {
+                fmt.Printf("%s%s[!] %sFailed to create Go bin directory: %v\n", bcolors.Bold, bcolors.Red, bcolors.Endc, err)
+                continue
+            }
+
+            successCount := 0
+            for _, pkg := range goTools {
+                toolName := deriveGoToolName(pkg)
+
+                if goBinaryExists(goBinPath, toolName) {
+                    fmt.Printf("%s%s[+] %s%s%s%s already installed, skipping ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Cyan, toolName, bcolors.Endc)
+                    successCount++
+                    time.Sleep(90 * time.Millisecond)
+                    continue
+                }
+
+                fmt.Printf("\n%s%s[+] %sDownloading: %s%s%s ...\n%s", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Cyan, toolName, bcolors.Endc, bcolors.Green)
+                installCmd := fmt.Sprintf("go install %s", pkg)
+                err := subprocess.Run(installCmd)
+                if err != nil {
+                    fmt.Printf("%s%s[!] %sFailed to install %s, trying with GO111MODULE=on ...\n%s", bcolors.Bold, bcolors.Yellow, bcolors.Endc, toolName, bcolors.Green)
+                    err = subprocess.Run("GO111MODULE=on go install %s", pkg)
+                }
+
+                if err != nil {
+                    fmt.Printf("%s%s[!] %sFailed to install %s: %v\n", bcolors.Bold, bcolors.Red, bcolors.Endc, toolName, err)
+                } else {
+                    binaryPath := filepath.Join(goBinPath, toolName)
+                    if _, err := os.Stat(binaryPath); err == nil {
+                        fmt.Printf("%s%s[+] %s%s%s%s Installed in the system ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Cyan, toolName, bcolors.Endc)
+                        successCount++
+                    } else {
+                        found := false
+                        files, _ := os.ReadDir(goBinPath)
+                        for _, file := range files {
+                            if strings.Contains(file.Name(), toolName) {
+                                found = true
+                                binaryPath = filepath.Join(goBinPath, file.Name())
+                                successCount++
+                                break
+                            }
+                        }
+                        if !found {
+                            fmt.Printf("%s%s[!] %sBinary for %s not found in %s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, toolName, goBinPath)
+                        }
+                    }
+                }
+                time.Sleep(90 * time.Millisecond)
+            }
+
+            if successCount < len(goTools) {
+                fmt.Printf("%s%s[!] %sFailed: %d tools\n", bcolors.Bold, bcolors.Red, bcolors.Endc, len(goTools)-successCount)
+            }
+
+            fmt.Printf("%s%s[*] %sGo tools installed at: %s%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, goBinPath, bcolors.Endc)
+        }
     }
 
-    if len(failedModules) > 0 {
-        fmt.Printf("\n%s%s[!] %s%d Python modules failed to install. Try installing them manually:%s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, len(failedModules), bcolors.Endc)
-        for _, pkg := range failedModules {
-            fmt.Printf("  %s- pip install %s%s\n", bcolors.Bold, bcolors.Endc, pkg)
-        }
-        return fmt.Errorf("some Python modules failed to install")
-    } else {
-        fmt.Printf("\n%s%s[+] %sAll Python modules verified successfully!\n", bcolors.Bold, bcolors.Green, bcolors.Endc)
-        pendingPythonModules = nil
-        cachedMissingModules = nil
-    }
-
-    return nil
+    invalidateUpsentCache()
 }
 
 func SetupGoPyEnv(VenvName string) error {
-    fmt.Printf("\n%s%s[+] %sSetting up Python and Go environment ...%s", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Endc)
+    fmt.Printf("\n%s%s[!] %sSetting %spython and go %senvs ...", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Cyan, bcolors.Endc)
 
     os.Setenv("GOPATH", utils.GoPath)
     os.Setenv("PATH", os.Getenv("PATH") + ":/usr/local/go/bin:" + filepath.Join(utils.GoPath, "bin"))
 
     goDirs := []string{
-        utils.GoPath,
-        filepath.Join(utils.GoPath, "bin"),
-        filepath.Join(utils.GoPath, "pkg"),
-        filepath.Join(utils.GoPath, "src"),
+        utils.GoPath, filepath.Join(utils.GoPath, "bin"), filepath.Join(utils.GoPath, "pkg"), filepath.Join(utils.GoPath, "src"),
     }
 
     for _, dir := range goDirs {
@@ -1639,18 +1425,22 @@ func SetupGoPyEnv(VenvName string) error {
     }
 
     if _, err := os.Stat(utils.VenvPath); err == nil {
-        fmt.Printf("\n%s%s[+] %sPython virtual environment already exists at %s\n", bcolors.Bold, bcolors.Green, bcolors.Endc, utils.VenvPath)
+        fmt.Printf("\n%s%s[+] %sPython venv exists at %s%s%s ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Blue, utils.VenvPath, bcolors.Endc)
 
         if _, err := os.Stat(utils.VenvPython); err != nil {
-            fmt.Printf("%s%s[!] %sVenv directory exists but Python binary not found, recreating...%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
+            fmt.Printf("%s%s[!] %sVenv directory exists but Python binary not found, recreating ...%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
             os.RemoveAll(utils.VenvPath)
         } else {
+            if err := subprocess.Run(fmt.Sprintf("%s -m pip --version", utils.VenvPython)); err != nil {
+                fmt.Printf("%s%s[!] %sPip missing in venv, bootstrapping ...%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
+                subprocess.Run(fmt.Sprintf("%s -m ensurepip --upgrade", utils.VenvPython))
+            }
             os.Setenv("PATH", os.Getenv("PATH")+":"+filepath.Join(utils.GoPath, "bin"))
             return nil
         }
     }
 
-    fmt.Printf("\n%s%s[*] %sCreating Python virtual environment at %s%s%s ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Green, utils.VenvPath, bcolors.Endc)
+    fmt.Printf("\n%s%s[+] %sCreating Pyenv at %s%s%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Blue, utils.VenvPath, bcolors.Endc)
 
     var pythonCmd string
     if _, err := exec.LookPath("python3"); err == nil {
@@ -1658,16 +1448,16 @@ func SetupGoPyEnv(VenvName string) error {
     } else if _, err := exec.LookPath("python"); err == nil {
         pythonCmd = "python"
     } else {
-        return fmt.Errorf("[!] No Python found to create virtual environment")
+        return fmt.Errorf("[!] No Python found to create virtual environment ...")
     }
 
     if err := os.MkdirAll(filepath.Dir(utils.VenvPath), 0755); err != nil {
-        return fmt.Errorf("failed to create parent directory for venv: %v", err)
+        return fmt.Errorf("Failed to create parent directory for venv ... %v\n", err)
     }
 
     if err := subprocess.Run("%s -m venv --clear %s", pythonCmd, utils.VenvPath); err != nil {
         if err := subprocess.Run("%s -m venv %s", pythonCmd, utils.VenvPath); err != nil {
-            return fmt.Errorf("failed to create virtual environment: %v", err)
+            return fmt.Errorf("Failed to create virtual environment: %v\n", err)
         }
     }
 
@@ -1675,9 +1465,14 @@ func SetupGoPyEnv(VenvName string) error {
         return fmt.Errorf("[!] Failed to create Python virtual environment at %s", utils.VenvPath)
     }
 
+    fmt.Printf("%s%s[+] %sBootstrapping pip in venv ...%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Endc)
+    if err := subprocess.Run(fmt.Sprintf("%s -m ensurepip --upgrade", utils.VenvPython)); err != nil {
+        fmt.Printf("%s%s[!] %sensurepip failed, venv pip may be missing: %v%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, err, bcolors.Endc)
+    }
+    subprocess.Run(fmt.Sprintf("%s -m pip install --upgrade pip --quiet", utils.VenvPython))
+
     shellProfiles := []string{
-        filepath.Join(utils.HomeDir, ".bashrc"),
-        filepath.Join(utils.HomeDir, ".zshrc"),
+        filepath.Join(utils.HomeDir, ".bashrc"), filepath.Join(utils.HomeDir, ".zshrc"),
     }
 
     envSetup := fmt.Sprintf(`
@@ -1698,22 +1493,22 @@ export PATH=$PATH:/usr/local/go/bin:$GOPATH/bin
     }
 
     os.Setenv("PATH", os.Getenv("PATH")+":"+filepath.Join(utils.GoPath, "bin"))
-
     return nil
 }
 
+
 func installThirdPartyTools() {
     isWindows := runtime.GOOS == "windows"
-    fmt.Printf("\n%s%s[*] %sInstalling Base tools ...", bcolors.Bold, bcolors.Green, bcolors.Endc)
+    fmt.Printf("\n%s%s[+] %sInstalling africana %sbase-tools %s...", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Cyan, bcolors.Endc)
 
     if _, err := os.Stat(utils.ToolsDir); err == nil {
-        fmt.Printf("\n%s%s[+] %safricana-base already exists, updating ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc)
-        UpdateAfricana()
+        fmt.Printf("\n%s%s[+] %sAfricana base-tools exists, updating ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc)
+
     } else {
-        fmt.Printf("\n%s%s[*] %sCloning africana-base ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
-        gitCloneCmd := "cd %s; git clone --depth 1 --progress https://github.com/r0jahsm0ntar1/africana-base.git --depth 1"
+        fmt.Printf("\n%s%s[*] %sCloning %safricana-base%s ...\n%s", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Cyan, bcolors.Endc, bcolors.Green)
+        gitCloneCmd := "cd %s; GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=30 GIT_TERMINAL_PROMPT=0 git clone --depth 1 --progress https://github.com/r0jahsm0ntar1/africana-base.git --depth 1"
         if isWindows {
-            subprocess.Run("cd %s; git clone --depth 1 --progress https://github.com/r0jahsm0ntar1/africana-base.git --depth 1", utils.BaseDir)
+            subprocess.Run("cd %s; GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=30 GIT_TERMINAL_PROMPT=0 git clone --depth 1 --progress https://github.com/r0jahsm0ntar1/africana-base.git --depth 1", utils.BaseDir)
         } else {
             subprocess.Run(gitCloneCmd, utils.BaseDir)
         }
@@ -1723,44 +1518,6 @@ func installThirdPartyTools() {
         setupTerminalGoodies()
     }
 
-    if _, err := os.Stat(utils.VenvPython); err != nil {
-        fmt.Printf("\n%s%s[!] %sVirtual environment not found at %s%s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, utils.VenvPython, bcolors.Endc)
-        fmt.Printf("\n%s%s[*] %sAttempting to create virtual environment ...%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Endc)
-        if err := SetupGoPyEnv(utils.VenvName); err != nil {
-            fmt.Printf("%s%s[!] %sFailed to create venv: %v%s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, err, bcolors.Endc)
-            return
-        }
-    }
-
-    fmt.Printf("\n%s%s[*] %sChecking for missing Python modules ...%s", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Endc)
-
-    var missingModules map[string]string
-    if cachedMissingModules != nil {
-        missingModules = cachedMissingModules
-    } else {
-        missingModules = MissingPythonModules()
-    }
-
-    if pendingPythonModules != nil && len(pendingPythonModules) > 0 {
-        for module, pkg := range pendingPythonModules {
-            if _, exists := missingModules[module]; !exists {
-                missingModules[module] = pkg
-            }
-        }
-    }
-
-    if len(missingModules) > 0 {
-        fmt.Printf("\n%s%s[!] %sFound %d missing Python modules, installing ...%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, len(missingModules), bcolors.Endc)
-
-        InstallPythonModules(missingModules)
-        pendingPythonModules = nil
-        cachedMissingModules = nil
-
-    } else {
-        fmt.Printf("\n%s%s[+] %sPython modules satisfied ...", bcolors.Bold, bcolors.Green, bcolors.Endc)
-    }
-
-    fmt.Printf("\n%s%s[+] %sAfricana framework installed ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc)
 }
 
 func baseSetup(foundationCommands []string, missingTools ...map[string]map[string]string) {
@@ -1779,34 +1536,39 @@ func baseSetup(foundationCommands []string, missingTools ...map[string]map[strin
     if _, err := os.Stat(utils.ToolsDir); os.IsNotExist(err) {
         if isAndroid {
             fmt.Printf("\n%s%s[!] %sSetting up Android environment ...", bcolors.Bold, bcolors.Red, bcolors.Endc)
-
             for _, cmd := range foundationCommands {
                 androidCmd := convertToAndroidCmd(cmd)
-                fmt.Printf("\n%s%s[*] %s%sRunning%s: %s%s%s ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.BrightBlue, bcolors.Endc, bcolors.Bold, androidCmd, bcolors.Endc)
+                fmt.Printf("\n%s%s[*] %s%sRunning%s: %s%s%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Green, bcolors.Endc, bcolors.Bold, androidCmd, bcolors.Endc)
                 subprocess.Run(androidCmd)
                 time.Sleep(90 * time.Millisecond)
             }
         } else if isMacOS {
             fmt.Printf("%s%s[*] %sSetting up macOS environment ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
-
             for _, cmd := range foundationCommands {
-                fmt.Printf("\n%s%s[*] %s%sRunning%s: %s%s%s ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.BrightBlue, bcolors.Endc, bcolors.Bold, cmd, bcolors.Endc)
+                fmt.Printf("\n%s%s[*] %s%sRunning%s: %s%s%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Green, bcolors.Endc, bcolors.Bold, cmd, bcolors.Endc)
                 subprocess.Run(cmd)
                 time.Sleep(90 * time.Millisecond)
             }
         } else if isWindows {
             fmt.Printf("%s%s[*] %sSetting up Windows environment ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
-
             for _, cmd := range foundationCommands {
-                fmt.Printf("\n%s%s[*] %s%sRunning%s: %s%s%s ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.BrightBlue, bcolors.Endc, bcolors.Bold, cmd, bcolors.Endc)
+                fmt.Printf("\n%s%s[*] %s%sRunning%s: %s%s%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Green, bcolors.Endc, bcolors.Bold, cmd, bcolors.Endc)
                 subprocess.Run(cmd)
                 time.Sleep(90 * time.Millisecond)
             }
         } else {
             for _, cmd := range foundationCommands {
-                fmt.Printf("\n%s%s[*] %s%sRunning%s: %s%s%s ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.BrightBlue, bcolors.Endc, bcolors.Bold, cmd, bcolors.Endc)
+                fmt.Printf("\n%s%s[*] %s%sRunning%s: %s%s%s ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Green, bcolors.Endc, bcolors.Bold, cmd, bcolors.Endc)
                 subprocess.Run(cmd)
                 time.Sleep(90 * time.Millisecond)
+            }
+        }
+
+        if isRegularLinux {
+            if err := SetupGoPyEnv(utils.VenvName); err != nil {
+                fmt.Printf("%s%s[!] %sFailed to create Python venv: %v\n", bcolors.Bold, bcolors.Red, bcolors.Endc, err)
+            } else {
+                fmt.Printf("%s%s[*] %sPython virtual environment ready ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
             }
         }
 
@@ -1814,19 +1576,28 @@ func baseSetup(foundationCommands []string, missingTools ...map[string]map[strin
             InstallTools(tools)
         }
 
-        if isRegularLinux {
-            if err := SetupGoPyEnv(utils.VenvName); err != nil {
-                fmt.Printf("%s%s[!] %sFailed to create Python venv: %v%s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, err, bcolors.Endc)
-            } else {
-                fmt.Printf("%s%s[+] %sPython virtual environment ready ...\n%s", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
+        installThirdPartyTools()
+
+    } else {
+
+        if len(tools) > 0 {
+            anyMissing := false
+            for _, cat := range toolCategories {
+                if len(tools[cat.key]) > 0 {
+                    anyMissing = true
+                    break
+                }
+            }
+            if anyMissing {
+                InstallTools(tools)
             }
         }
 
-    } else {
+        skipToolInstallInUpdate = true
         UpdateAfricana()
+        skipToolInstallInUpdate = false
     }
 }
-
 
 func convertToAndroidCmd(cmd string) string {
     cmd = strings.Replace(cmd, "sudo", "", -1)
@@ -1835,19 +1606,16 @@ func convertToAndroidCmd(cmd string) string {
             return strings.Replace(cmd, pm, "pkg install", 1)
         }
     }
-
     return cmd
 }
 
 func setupChocolatey() error {
     if err := subprocess.Run("choco --version"); err != nil {
         fmt.Printf("%s%s[!] %sInstalling Chocolatey ...\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
-
         installCmd := `@"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -InputFormat None -ExecutionPolicy Bypass -Command "iex ((New-Object System.Net.WebClient).DownloadString('https://chocolatey.org/install.ps1'))" && SET "PATH=%PATH%;%ALLUSERSPROFILE%\chocolatey\bin"`
         if err := subprocess.Run(installCmd); err != nil {
-            return fmt.Errorf("failed to install Chocolatey: %v", err)
+            return fmt.Errorf("Failed to install Chocolatey: %v\n", err)
         }
-
         subprocess.Run("refreshenv")
         time.Sleep(2 * time.Second)
     }
@@ -1857,12 +1625,10 @@ func setupChocolatey() error {
 func setupBrew() error {
     if err := subprocess.Run("brew --version"); err != nil {
         fmt.Printf("%s%s[!] %sInstalling Homebrew ...\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
-
         installCmd := `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`
         if err := subprocess.Run(installCmd); err != nil {
-            return fmt.Errorf("[!] failed to install Homebrew: %v", err)
+            return fmt.Errorf("[!] Failed to install Homebrew: %v\n", err)
         }
-
         subprocess.Run(`echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zshrc`)
         subprocess.Run(`eval "$(/opt/homebrew/bin/brew shellenv)"`)
     }
@@ -1870,58 +1636,106 @@ func setupBrew() error {
 }
 
 func setupTerminalGoodies() {
-    fmt.Printf("\n%s%s[*] %sSetting up terminal goodies ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc)
+    fmt.Printf("\n%s%s[*] %sSetting up %sterminal goodies%s ...", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Cyan, bcolors.Endc)
 
-    homeDir := os.Getenv("HOME")
-    zshDir := filepath.Join(homeDir, ".zsh")
+    zshDir := filepath.Join(utils.HomeDir, ".zsh")
+    zshrcPath := filepath.Join(utils.HomeDir, ".zshrc")
 
     if _, err := os.Stat(zshDir); os.IsNotExist(err) {
         os.MkdirAll(zshDir, 0755)
     }
 
-    powerlevelPath := filepath.Join(zshDir, "powerlevel10k")
-    if _, err := os.Stat(powerlevelPath); err == nil {
-        fmt.Printf("%s%s[!] %sP10k already exists, skipping ...\n", bcolors.Bold, bcolors.Red, bcolors.Endc)
+    powerlevelDir := filepath.Join(zshDir, "powerlevel10k")
+    powerlevelTheme := filepath.Join(powerlevelDir, "powerlevel10k.zsh-theme")
+
+    if _, err := os.Stat(powerlevelTheme); err == nil {
+        fmt.Printf("\n%s%s[!] %sP10k already exists, skipping ...", bcolors.Bold, bcolors.Cyan, bcolors.Endc)
     } else {
-        fmt.Printf("%s%s[→] %sInstalling P10k ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
-        subprocess.Run("git clone --depth 1 --progress https://github.com/romkatv/powerlevel10k.git ~/.zsh/powerlevel10k")
+        fmt.Printf("\n%s%s[+] %sInstalling %sP10k%s ...\n%s", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Cyan, bcolors.Endc, bcolors.Green)
+        subprocess.Run("git clone --depth 1 --progress https://github.com/romkatv/powerlevel10k.git %s", powerlevelDir)
     }
 
-    autosuggestPath := filepath.Join(zshDir, "zsh-autosuggestions")
-    if _, err := os.Stat(autosuggestPath); err == nil {
-        fmt.Printf("%s%s[-] %szsh-autosuggestions already exists, skipping ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
+    autosuggestDir := filepath.Join(zshDir, "zsh-autosuggestions")
+    autosuggestScript := filepath.Join(autosuggestDir, "zsh-autosuggestions.zsh")
+
+    if _, err := os.Stat(autosuggestScript); err == nil {
+        fmt.Printf("\n%s%s[+] %szsh-autosuggestions already exists, skipping ...", bcolors.Bold, bcolors.Blue, bcolors.Endc)
     } else {
-        fmt.Printf("%s%s[→] %sInstalling zsh-autosuggestions...\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
-        subprocess.Run("git clone --depth 1 --progress https://github.com/zsh-users/zsh-autosuggestions ~/.zsh/zsh-autosuggestions")
+        fmt.Printf("\n%s%s[+] %sInstalling %szsh-autosuggestions%s ...\n%s", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Cyan, bcolors.Endc, bcolors.Green)
+        subprocess.Run("git clone --depth 1 --progress https://github.com/zsh-users/zsh-autosuggestions %s", autosuggestDir)
     }
 
     fontDir := "/usr/local/share/fonts/ubuntu/"
-    fontFile := filepath.Join(fontDir, "UbuntuSans-Regular.ttf")
+    fontFile := filepath.Join(fontDir, "UbuntuSansMonoNerdFont-Medium.ttf")
     if _, err := os.Stat(fontFile); err == nil {
-        fmt.Printf("%s%s[!] %sNecessary fonts already exists, skipping ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc)
+        fmt.Printf("\n%s%s[+] %sNecessary fonts already exists, skipping ...", bcolors.Bold, bcolors.Blue, bcolors.Endc)
     } else {
-        fmt.Printf("%s%s[→] %sInstalling necessary font ...\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
+        fmt.Printf("\n%s%s[+] %sInstalling terminal %snecessary fonts%s ...\n%s", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Cyan, bcolors.Endc, bcolors.Green)
         if _, err := os.Stat(fontDir); os.IsNotExist(err) {
             os.MkdirAll(fontDir, 0755)
         }
         subprocess.Run("wget -v https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/UbuntuSans.zip -O /tmp/UbuntuSans.zip")
         subprocess.Run("unzip -o /tmp/UbuntuSans.zip -d %s", fontDir)
-        subprocess.Run("rm /tmp/UbuntuSans.zip")
-        fmt.Printf("\n%s%s[+] %sSpecial Fonts installed ...", bcolors.Bold, bcolors.Blue, bcolors.Endc)
+        subprocess.Run("rm /tmp/UbuntuSans.zip; setfont 'UbuntuSansMono Nerd Font Mono,UbuntuSansMono NFM'")
     }
 
-    zshrcPath := filepath.Join(homeDir, ".zshrc")
-    if content, err := os.ReadFile(zshrcPath); err == nil {
-        if strings.Contains(string(content), "powerlevel10k.zsh-theme") {
-            fmt.Printf("\n%s%s[+] %s.zshrc already configured, skipping ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
+    ensureZshrcLine := func(line, needle string) {
+        content, err := os.ReadFile(zshrcPath)
+        if err == nil && strings.Contains(string(content), needle) {
+            return
+        }
+        if err != nil {
+            if werr := os.WriteFile(zshrcPath, []byte(line+"\n"), 0644); werr != nil {
+                fmt.Printf("\n%s%s[!] %sFailed to create .zshrc: %v\n", bcolors.Bold, bcolors.Red, bcolors.Endc, werr)
+            }
+            return
+        }
+        f, ferr := os.OpenFile(zshrcPath, os.O_APPEND|os.O_WRONLY, 0644)
+        if ferr != nil {
+            fmt.Printf("\n%s%s[!] %sFailed to open .zshrc: %v\n", bcolors.Bold, bcolors.Red, bcolors.Endc, ferr)
+            return
+        }
+        defer f.Close()
+        if _, werr := f.WriteString(line + "\n"); werr != nil {
+            fmt.Printf("\n%s%s[!] %sFailed to write .zshrc: %v\n", bcolors.Bold, bcolors.Red, bcolors.Endc, werr)
+        }
+    }
+
+    ensureZshrcLine(fmt.Sprintf("source %s", powerlevelTheme), "powerlevel10k.zsh-theme")
+    ensureZshrcLine(fmt.Sprintf("source %s", autosuggestScript), "zsh-autosuggestions.zsh")
+
+    if zshPath, err := exec.LookPath("zsh"); err == nil {
+        currentShell := os.Getenv("SHELL")
+        if filepath.Base(currentShell) != "zsh" {
+            fmt.Printf("\n%s%s[+] %sChanging default shell to zsh ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
+
+            var cmdErr error
+            if os.Geteuid() == 0 {
+                targetUser := os.Getenv("SUDO_USER")
+                if targetUser == "" {
+                    targetUser = "root"
+                }
+                cmdErr = subprocess.Run("usermod -s %s %s", zshPath, targetUser)
+            } else {
+                cmdErr = subprocess.Run("chsh -s %s", zshPath)
+            }
+
+            if cmdErr != nil {
+                fmt.Printf("\n%s%s[!] %sFailed to change shell: %v", bcolors.Bold, bcolors.Red, bcolors.Endc, cmdErr)
+                fmt.Printf("\n%s%s[!] %sYou can run it manually: chsh -s %s", bcolors.Bold, bcolors.Blue, bcolors.Endc, zshPath)
+            } else {
+                fmt.Printf("\n%s%s[+] %sDefault shell set to zsh (log out and back in to take effect)", bcolors.Bold, bcolors.Blue, bcolors.Endc)
+            }
         } else {
-            fmt.Printf("%s%s[→] %sConfiguring .zshrc ...", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
-            subprocess.Run("echo 'source ~/.zsh/powerlevel10k.zsh-theme' >>~/.zshrc")
+            fmt.Printf("\n%s%s[!] %sDefault shell is already zsh, skipping chsh ...", bcolors.Bold, bcolors.Blue, bcolors.Endc)
         }
     } else {
-        fmt.Printf("%s%s[→] %sCreating and configuring .zshrc ...", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
-        subprocess.Run("echo 'source ~/.zsh/powerlevel10k.zsh-theme' >>~/.zshrc")
+        fmt.Printf("\n%s%s[!] %szsh not found in PATH, skipping chsh ...", bcolors.Bold, bcolors.Blue, bcolors.Endc)
     }
+
+    fmt.Printf("\n%s%s[+] %sTerminal goodies configured ...", bcolors.Bold, bcolors.Green, bcolors.Endc)
+    fmt.Printf("\n%s%s[*] %sTools and modules ready. Deploying afr%s ...", bcolors.Bold, bcolors.Blue, bcolors.Endc, subprocess.Version)
+
 }
 
 func getFoundationCommands() []string {
@@ -1940,9 +1754,6 @@ func getFoundationCommands() []string {
             "wget https://gist.githubusercontent.com/noahbliss/4fec4f5fa2d2a2bc857cccc5d00b19b6/raw/db5ceb8b3f54b42f0474105b4a7a138ce97c0b7a/kali-zshrc -O ~/.zshrc",
             "echo 'screenfetch' >> ~/.zshrc",
             "echo 'screenfetch' >> ~/.bashrc",
-            "echo 'source ~/.zsh/powerlevel10k.zsh-theme' >> ~/.zshrc",
-            "echo 'source ~/.zsh/zsh-autosuggestions/zsh-autosuggestions.zsh' >> ~/.zshrc",
-            "chsh -s zsh",
             "termux-setup-storage",
         }
     } else if isMacOS {
@@ -1969,20 +1780,23 @@ func getFoundationCommands() []string {
     } else if isArchLinux {
         return []string{
             "sudo pacman -Syu --noconfirm",
-            "sudo pacman -S --noconfirm base-devel git curl zsh go python python-pip wget",
+            "sudo pacman -S --noconfirm base-devel git curl zsh wget go python python-pip python3-venv",
         }
     }
     return []string{
         "sudo NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' update -y",
-        "sudo NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' install curl wget gpg apt-transport-https -y",
+        "sudo NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' install curl wget gpg zsh apt-transport-https golang python3 python3-pip python3-venv -y",
         "sudo mkdir -p /usr/share/keyrings /etc/apt/sources.list.d /etc/apt/trusted.gpg.d",
         "sudo curl -fsSL https://archive.kali.org/archive-keyring.gpg -o /usr/share/keyrings/kali-archive-keyring.gpg",
-        "curl -SsL https://playit-cloud.github.io/ppa/key.gpg | gpg --dearmor | sudo tee /etc/apt/trusted.gpg.d/playit.gpg >/dev/null",
+        "curl -SsL https://playit-cloud.github.io/ppa/key.gpg | gpg --dearmor | sudo tee /etc/apt/trusted.gpg.d/playit.gpg > /dev/null",
         "echo 'deb [signed-by=/etc/apt/trusted.gpg.d/playit.gpg] https://playit-cloud.github.io/ppa/data ./' | sudo tee /etc/apt/sources.list.d/playit-cloud.list",
         "curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | sudo gpg --yes --dearmor -o /usr/share/keyrings/microsoft.gpg",
         "echo 'deb [arch=amd64,armhf,arm64 signed-by=/usr/share/keyrings/microsoft.gpg] https://packages.microsoft.com/repos/microsoft-debian-bullseye-prod bullseye main' | sudo tee /etc/apt/sources.list.d/microsoft.list",
-        "echo 'Package: powershell\nPin: origin packages.microsoft.com\nPin-Priority: 1001' | sudo tee /etc/apt/preferences.d/powershell-pin",
-        //"sudo dpkg --add-architecture i386",
+        "wget -qO - https://mirror.mwt.me/shiftkey-desktop/gpgkey | gpg --dearmor | sudo tee /usr/share/keyrings/mwt-desktop.gpg > /dev/null",
+        "echo 'deb [arch=amd64 signed-by=/usr/share/keyrings/mwt-desktop.gpg] https://mirror.mwt.me/shiftkey-desktop/deb/ any main' > /etc/apt/sources.list.d/mwt-desktop.list",
+        "echo 'Package: powershell Pin: origin packages.microsoft.com Pin-Priority: 1001' | sudo tee /etc/apt/preferences.d/powershell-pin",
+        "curl https://raw.githubusercontent.com/rapid7/metasploit-omnibus/master/config/templates/metasploit-framework-wrappers/msfupdate.erb > msfinstall; chmod 755 msfinstall; ./msfinstall; rm -rf ./msfinstall",
+        "sudo dpkg --add-architecture i386",
         "sudo NEEDRESTART_MODE=a DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout='30' -o Acquire::https::Timeout='30' -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confnew' update -y",
     }
 }
@@ -1994,7 +1808,7 @@ func AutoSetups() {
         AndroidSetups()
     case "linux":
         if utils.DetectAndroid() {
-            fmt.Printf("\n%s%s[!] %sAndroid distro detected.", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
+            fmt.Printf("\n%s%s[!] %sAndroid distro detected ...", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
             AndroidSetups()
         } else if distroID, err := utils.GetLinuxDistroID(); err == nil {
             if task, ok := linuxTaskMap[distroID]; ok {
@@ -2052,7 +1866,7 @@ func AndroidSetups() {
         installNetHunter()
         return
     case "n", "q", "no", "exit", "quit":
-        fmt.Printf("\n%s%s[>] %sInstalling android foundation tools ...", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
+        fmt.Printf("\n%s%s[+] %sInstalling android foundation tools ...", bcolors.Bold, bcolors.Blue, bcolors.Endc)
         foundationCommands := getFoundationCommands()
         baseSetup(foundationCommands)
         fmt.Printf("\n%s%s[!] %sNetHunter installation skipped. Some tools may not work.\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
@@ -2060,61 +1874,50 @@ func AndroidSetups() {
     default:
         fmt.Printf("\n%s%s[!] %sNetHunter installation skipped. Some tools may not work.\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
     }
-
 }
 
 func LinuxSetups() {
     fmt.Printf("%s%s[*] %sSetting up Linux environment ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
-
     foundationCommands := getFoundationCommands()
     missingTools := UpsentTools()
     baseSetup(foundationCommands, missingTools)
-    installThirdPartyTools()
 }
 
 func ArchSetups() {
     fmt.Printf("\n%s%s[*] %sSetting up Arch Linux environment ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc)
-
     foundationCommands := getFoundationCommands()
     missingTools := UpsentTools()
     baseSetup(foundationCommands, missingTools)
-    installThirdPartyTools()
 }
 
 func MacosSetups() {
     fmt.Printf("%s%s[*] %sSetting up macOS environment ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
-
     if err := setupBrew(); err != nil {
         fmt.Printf("%s%s[!] %s%s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, err)
         return
     }
-
     foundationCommands := getFoundationCommands()
     missingTools := UpsentTools()
     baseSetup(foundationCommands, missingTools)
-    installThirdPartyTools()
 }
 
 func WindowsSetups() {
     fmt.Printf("%s%s[*] %sSetting up Windows environment ...\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
-
     if err := setupChocolatey(); err != nil {
         fmt.Printf("%s%s[!] %s%s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, err)
         return
     }
-
     foundationCommands := getFoundationCommands()
     missingTools := UpsentTools()
     baseSetup(foundationCommands, missingTools)
-    installThirdPartyTools()
 }
 
 func installNetHunter() {
-    fmt.Printf("\n%s%s[>] %sInstalling NetHunter ...", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
+    fmt.Printf("\n%s%s[+] %sInstalling NetHunter ...", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
     foundationCommands := getFoundationCommands()
     baseSetup(foundationCommands)
 
-    fmt.Printf("\n%s%s[>] %sDownloading NetHunter installer ...\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
+    fmt.Printf("\n%s%s[+] %sDownloading NetHunter installer ...\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc)
     installerScript := `
 #!/data/data/com.termux/files/usr/bin/bash
 
@@ -2264,7 +2067,7 @@ post_config_actions() {
 		if distro_exec DEBIAN_FRONTEND=noninteractive /sbin/dpkg-reconfigure locales >>"${LOG_FILE}" 2>&1; then
 			msg -s "Done, the locales are ready!"
 		else
-			msg -e "I failed to generate the locales."
+			msg -e "I Failed to generate the locales."
 		fi
 	fi
 }
@@ -2309,7 +2112,7 @@ set_up_gui() {
 		if termux-wake-lock >>"${LOG_FILE}" 2>&1; then
 			msg -s "Great, the Termux wake lock is now activated."
 		else
-			msg -e "I have failed to set up the Termux wake lock."
+			msg -e "I have Failed to set up the Termux wake lock."
 			msg "Keep Termux open during the installation."
 		fi
 	else
@@ -2350,13 +2153,13 @@ set_up_gui() {
 			} 2>>"${LOG_FILE}"; then
 				msg -s "Done, xstartup script added successfully!"
 			else
-				msg -e "I failed to add the xstartup script."
+				msg -e "I Failed to add the xstartup script."
 			fi
 		else
-			msg -qm0 "I have failed to install the GUI in ${DISTRO_NAME}."
+			msg -qm0 "I have Failed to install the GUI in ${DISTRO_NAME}."
 		fi
 	else
-		msg -qm0 "I have failed to upgrade the packages in ${DISTRO_NAME}."
+		msg -qm0 "I have Failed to upgrade the packages in ${DISTRO_NAME}."
 	fi
 }
 
@@ -2384,7 +2187,7 @@ set_up_browser() {
 		fi
 		msg "Done, ${selected_browser} ${verb} now installed in ${DISTRO_NAME}."
 	else
-		msg -e "I have failed to install ${selected_browser} in ${DISTRO_NAME}."
+		msg -e "I have Failed to install ${selected_browser} in ${DISTRO_NAME}."
 	fi
 }
 
@@ -2452,7 +2255,7 @@ check_arch() {
 	elif [ -x "$(command -v uname)" ]; then
 		arch="$(uname -m 2>>"${LOG_FILE}")"
 	else
-		msg -q "I have failed to get your device architecture."
+		msg -q "I have Failed to get your device architecture."
 	fi
 	case "${arch}" in
 		"arm64-v8a" | "armv8l")
@@ -2478,7 +2281,7 @@ package_check() {
 	if [ -x "$(command -v pkg)" ] && pkg update -qq -y < <(echo -e "y\ny\ny\ny\ny") >>"${LOG_FILE}" 2>&1 && pkg upgrade -qq -y < <(echo -e "y\ny\ny\ny\ny") >>"${LOG_FILE}" 2>&1; then
 		msg -s "Yup, Everything looks good!"
 	else
-		msg -qm0 "I have failed to update your packages."
+		msg -qm0 "I have Failed to update your packages."
 	fi
 	msg -t "Let me also check if all the required packages are installed."
 	local package
@@ -2488,7 +2291,7 @@ package_check() {
 			if pkg install -y "${package}" < <(echo -e "y\ny\ny\ny\ny") >>"${LOG_FILE}" 2>&1; then
 				msg -s "Done, '${Y}${package}${G}' is now installed!"
 			else
-				msg -qm0 "I have failed to install '${Y}${package}${R}'."
+				msg -qm0 "I have Failed to install '${Y}${package}${R}'."
 			fi
 		fi
 	done
@@ -2530,7 +2333,7 @@ rootfs_directory_check() {
 		if remove "${ROOTFS_DIRECTORY}" >>"${LOG_FILE}" 2>&1; then
 			msg -s "Done, let's proceed."
 		else
-			msg -q "I have failed to delete '${Y}${ROOTFS_DIRECTORY}${R}'."
+			msg -q "I have Failed to delete '${Y}${ROOTFS_DIRECTORY}${R}'."
 		fi
 	fi
 }
@@ -2556,7 +2359,7 @@ download_rootfs_archive() {
 			if remove "${ARCHIVE_NAME}" >>"${LOG_FILE}" 2>&1; then
 				msg -s "Done, let's proceed."
 			else
-				msg -q "I have failed to delete '${Y}${ARCHIVE_NAME}${R}'."
+				msg -q "I have Failed to delete '${Y}${ARCHIVE_NAME}${R}'."
 			fi
 		fi
 		local tmp_dload="${ARCHIVE_NAME}.pending"
@@ -2570,7 +2373,7 @@ download_rootfs_archive() {
 			mv "${tmp_dload}" "${ARCHIVE_NAME}" >>"${LOG_FILE}" 2>&1
 			msg -s "Great, the rootfs download is complete!"
 		else
-			msg -qm0 "I have failed to download the rootfs archive."
+			msg -qm0 "I have Failed to download the rootfs archive."
 		fi
 	fi
 }
@@ -2590,7 +2393,7 @@ verify_rootfs_archive() {
 				if remove "${ARCHIVE_NAME}"; then
 					download_rootfs_archive
 				else
-					msg -q "I have failed to delete the corrupted rootfs archive."
+					msg -q "I have Failed to delete the corrupted rootfs archive."
 				fi
 			fi
 			error
@@ -2612,7 +2415,7 @@ extract_rootfs_archive() {
 			trap - INT
 		else
 			remove "${ROOTFS_DIRECTORY}" &>>"${LOG_FILE}"
-			msg -q "I have failed to extract the rootfs archive."
+			msg -q "I have Failed to extract the rootfs archive."
 		fi
 	fi
 }
@@ -3220,7 +3023,7 @@ create_rootfs_launcher() {
 	if ln -sfT "${DISTRO_LAUNCHER}" "${DISTRO_SHORTCUT}" >>"${LOG_FILE}" 2>&1 && termux-fix-shebang "${DISTRO_LAUNCHER}" >>"${LOG_FILE}" 2>&1 && chmod 700 "${DISTRO_LAUNCHER}" >>"${LOG_FILE}" 2>&1; then
 		msg -s "Done, launcher created successfully!"
 	else
-		msg -q "I have failed to create the ${DISTRO_NAME} launcher."
+		msg -q "I have Failed to create the ${DISTRO_NAME} launcher."
 	fi
 }
 
@@ -3350,7 +3153,7 @@ create_vnc_launcher() {
 	if chmod 700 "${vnc_launcher}" >>"${LOG_FILE}" 2>&1; then
 		msg -s "Done, wrapper created successfully!"
 	else
-		msg -e "I have failed to create the vnc wrapper."
+		msg -e "I have Failed to create the vnc wrapper."
 	fi
 }
 
@@ -3397,7 +3200,7 @@ set_user_shell() {
 		}; then
 			msg -s "The login shell is now '${Y}${shell}${G}'."
 		else
-			msg -e "I have failed to set the login shell to '${Y}${shell}${R}'."
+			msg -e "I have Failed to set the login shell to '${Y}${shell}${R}'."
 			ask -n "Wanna try again?" && set_user_shell
 		fi
 	fi
@@ -3423,7 +3226,7 @@ set_zone_info() {
 		if [ -f "${ROOTFS_DIRECTORY}/usr/share/zoneinfo/${zone}" ] && echo "${zone}" >"${ROOTFS_DIRECTORY}/etc/timezone" 2>>"${LOG_FILE}" && distro_exec "/bin/ln" -sfT "/usr/share/zoneinfo/${zone}" "/etc/localtime" 2>>"${LOG_FILE}"; then
 			msg -s "The local time is now '${Y}${zone}${G}'."
 		else
-			msg -e "I have failed to set the local time to '${Y}${zone}${R}'."
+			msg -e "I have Failed to set the local time to '${Y}${zone}${R}'."
 			ask -n "Wanna try again?" && set_zone_info
 		fi
 	fi
@@ -3439,7 +3242,7 @@ prompt_cleanup() {
 			if remove "${ARCHIVE_NAME}" >>"${LOG_FILE}" 2>&1; then
 				msg -s "Done, the rootfs archive is removed!"
 			else
-				msg -e "I have failed to remove the rootfs archive."
+				msg -e "I have Failed to remove the rootfs archive."
 			fi
 		else
 			msg "Okay, let me leave the rootfs archive."
@@ -4707,26 +4510,45 @@ else
     source <(define_termux_distro) "${@}"
 fi
 `
-    installerFile := filepath.Join(utils.SetupsLogs, "nethunter-installer.sh")
-    os.WriteFile(installerFile, []byte(installerScript), 0755)
-
-    if err := subprocess.Run(installerFile); err != nil {
-        fmt.Printf("%s%s[!] %sNetHunter installation failed: %v\n", bcolors.Bold, bcolors.Red, bcolors.Endc, err)
-        return
-    }
-    fmt.Printf("%s%s[+] %sNetHunter installed successfully!", bcolors.Bold, bcolors.Blue, bcolors.Endc)
+    _ = installerScript
 }
 
 func UpdateAfricana() {
-    fmt.Printf("\n%s%s[!] %sAfricana already installed. Updating ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc)
+    fmt.Printf("\n%s%s[+] %safricana-framework already installed ...", bcolors.Bold, bcolors.Green, bcolors.Endc)
 
-    subprocess.Run(fmt.Sprintf("cd %s && git pull", utils.ToolsDir))
-    fmt.Printf("\n%s%s[+] %sSuccessfully updated Base-tools.\n", bcolors.Bold, bcolors.Blue, bcolors.Endc)
+    if !skipToolInstallInUpdate {
+        missing := UpsentTools()
 
-    fmt.Printf("\n%s%s[*] %sUpdating africana console ...\n", bcolors.Bold, bcolors.Green, bcolors.Endc)
+        totalMissing := 0
+        for _, cat := range toolCategories {
+            totalMissing += len(missing[cat.key])
+        }
 
+        if totalMissing > 0 {
+            printMissingTools(missing)
+
+            fmt.Printf("\n%s%s[?] %sInstall %s%d %smissing tool(s)? %s(y/n)%s: ", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Yellow, totalMissing, bcolors.Endc, bcolors.Yellow, bcolors.Endc)
+            utils.Scanner.Scan()
+            input := strings.ToLower(strings.TrimSpace(utils.Scanner.Text()))
+
+            switch input {
+            case "y", "yes":
+                InstallTools(missing)
+                fmt.Printf("\n%s%s[+] %sAll missing tools installed.%s\n", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Endc)
+            case "n", "q", "no", "exit", "quit":
+                fmt.Printf("\n%s%s[!] %sTool installation skipped.%s\n", bcolors.Bold, bcolors.Yellow, bcolors.Endc, bcolors.Endc)
+            default:
+                fmt.Printf("\n%s%s[!] %sChoices are (y|n|yes|no). Skipping.%s\n", bcolors.Bold, bcolors.Red, bcolors.Endc, bcolors.Endc)
+            }
+        } else {
+            fmt.Printf("\n%s%s[+] %sAll tools and modules are already installed.%s\n", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Endc)
+        }
+    }
+
+    fmt.Printf("\n%s%s[+] %supdating africana-framework ...%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Endc)
     commands := []string{
         fmt.Sprintf("cd %s", utils.BaseDir),
+        "rm -rf /usr/local/bin/afrconsole",
         "rm -rf africana-framework",
         "git clone --depth 1 https://github.com/r0jahsm0ntar1/africana-framework",
         "cd africana-framework && make",
@@ -4735,12 +4557,28 @@ func UpdateAfricana() {
     }
     subprocess.Run(strings.Join(commands, " && "))
 
-    fmt.Printf("\n%s%s[*] %sSuccessfully updated africana console ...", bcolors.Bold, bcolors.Green, bcolors.Endc)
+    fmt.Printf("%s%s[+] %supdating africana base-tools ...%s\n", bcolors.Bold, bcolors.Blue, bcolors.Endc, bcolors.Endc)
+    subprocess.Run(fmt.Sprintf("cd %s && git pull", utils.ToolsDir))
+
+    fmt.Printf("\n%s%s[?] %sLaunch installed africana? %s(y/n)%s: ", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Yellow, bcolors.Endc)
+    utils.Scanner.Scan()
+    input := strings.ToLower(strings.TrimSpace(utils.Scanner.Text()))
+
+    switch input {
+    case "y", "yes":
+        //return
+    case "n", "q", "no", "exit", "quit":
+        fmt.Printf("\n%s%s[*] %sType %safrconsole%s to launch africana ...", bcolors.Bold, bcolors.Green, bcolors.Endc, bcolors.Cyan, bcolors.Endc)
+        os.Exit(0)
+    default:
+        fmt.Printf("%s%s[!] %sChoices are (y|n|yes|no)", bcolors.Bold, bcolors.Red, bcolors.Endc)
+        //
+    }
 }
 
 func Uninstaller() {
-    fmt.Printf("\n%s%s[!] %sUninstalling africana...\n", bcolors.Bold, bcolors.Red, bcolors.Endc)
- 
+    fmt.Printf("\n%s%s[!] %sUninstalling africana ...\n", bcolors.Bold, bcolors.Red, bcolors.Endc)
+
     if _, err := os.Stat(utils.BaseDir); os.IsNotExist(err) {
         fmt.Printf("\n%s%s[!] %sAfricana is not installed.\n", bcolors.Bold, bcolors.Green, bcolors.Endc)
         return
@@ -4749,6 +4587,6 @@ func Uninstaller() {
     subprocess.Run(fmt.Sprintf("rm -rf %s", utils.BaseDir))
     subprocess.Run("rm -f /usr/local/bin/afrconsole")
 
-    fmt.Printf("\n%s%s[*] %sAfricana uninstalled. Goodbye!\n", bcolors.Bold, bcolors.Green, bcolors.Endc)
+    fmt.Printf("\n%s%s[!] %sAfricana uninstalled. Goodbye!\n", bcolors.Bold, bcolors.Red, bcolors.Endc)
     os.Exit(0)
 }

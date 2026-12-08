@@ -443,11 +443,11 @@ func WirelessPenFunctions(Function string, args ...interface{}) {
         "bettercap":    func() {Bettercap(utils.WlanIFace)},
         "airgeddon":    func() {AirGeddon()},
         "wifipumpkin":  func() {WifiPumpkin()},
-        "WifiPumpkin3": func() {WifiPumpkin3(utils.WlanIFace, utils.Ssid)},
+        "wifiPumpkin3": func() {WifiPumpkin3(utils.WlanIFace, utils.Ssid)},
 
     }
 
-    textCommands := []string{"wifite", "fluxion", "bettercap", "airgeddon", "wifipumpkin"}
+    textCommands := []string{"wifite", "fluxion", "bettercap", "airgeddon", "wifipumpkin", "wifipumpkin3"}
 
     if action, exists := commands[Function]; exists {
         action()
